@@ -25,19 +25,20 @@
 | `HasShadow` | `Switch` |
 | `CornerRadius` | `RadioButton` |
 
-## Состояния и структура
+## Структура и состояние
 
-Реализация находится в
-[Lab4Screen.kt](../app/src/main/java/com/example/puzzle/Lab4Screen.kt).
+Лабораторная №4 разделена на три слоя в пакете
+[`lab4/`](../app/src/main/java/com/example/puzzle/lab4/):
 
-Используются отдельные состояния для:
+- `model/` — метки, настройки Frame, стороны Padding и числовые метрики;
+- `viewmodel/` — `Lab4UiState` и `Lab4ViewModel`;
+- `ui/` — `Lab4Screen`, `FrameContainer` и измерения Compose в
+  `FrameMeasurement`.
 
-- количества меток;
-- независимых отступов `left`, `top`, `right`, `bottom`;
-- выбранной стороны Picker;
-- высоты контейнера;
-- включения тени;
-- радиуса скругления.
+Главное состояние экрана находится в `Lab4ViewModel`. UI-слой хранит только
+локальное состояние раскрытия Picker и результаты непосредственных измерений
+заголовка/контролов. Высота, метки, Padding, выбранная сторона, тень и радиус
+не дублируются в Compose state.
 
 Числовые параметры:
 
@@ -56,13 +57,13 @@
 
 ## Максимальная высота
 
-Экран использует `WindowInsets.safeDrawing` и `BoxWithConstraints`, поэтому
+View использует `WindowInsets.safeDrawing` и `BoxWithConstraints`, поэтому
 расчёт учитывает безопасную область окна после системных панелей и текущую
-доступную высоту. `Modifier.onSizeChanged` измеряет фактические высоты заголовка
-и всего блока управления (добавление Label, Picker/Stepper, Slider, HasShadow,
-CornerRadius). Измерения используются только при совпадении ширины с текущей
-шириной содержимого, чтобы значения от предыдущей ориентации не применялись
-после поворота.
+доступную высоту. `Modifier.onSizeChanged` измеряет фактические размеры
+заголовка и блока управления (добавление Label, Picker/Stepper, Slider,
+HasShadow, CornerRadius). Замеры доступны ViewModel как неизменяемые
+`Lab4LayoutMetrics`, но сами инструменты Compose туда не передаются. Перед
+отправкой метрик View проверяет совпадение ширины замеров с текущей шириной.
 
 Формула верхней границы:
 
@@ -73,18 +74,17 @@ maxFrameHeight =
 ```
 
 `20.dp` — два фактических интервала `Arrangement.spacedBy(10.dp)` по обе стороны
-Frame; `32.dp` — верхний и нижний padding экрана по `16.dp`. `240.dp` — выбранный
-абсолютный максимум контейнера, а не резерв для управляющих элементов.
+Frame; `32.dp` — верхний и нижний padding экрана по `16.dp`. Эти величины
+вычитаются из доступной высоты вместе с фактически измеренными блоками. `240.dp`
+— абсолютный максимум контейнера, а не резерв для управляющих элементов.
 `64.dp` — безопасный минимум. Если на маленьком экране управляющие элементы
 вместе с минимумом не помещаются, экран прокручивается.
 
-Нижняя граница Slider определяется высотой уже добавленного содержимого
-(минимум `64 dp`), а верхняя — доступной высотой с абсолютным пределом
-`240 dp`. Если содержимое временно выше доступного максимума, обе границы
-сходятся к максимуму и включается прокрутка внутри Frame. `LaunchedEffect`
-согласует сохраняемое значение с новым диапазоном при изменении размеров окна.
-Slider отключён, когда диапазон не имеет свободного интервала; его значение
-всегда остаётся внутри `valueRange`.
+`Lab4ViewModel` получает минимум Slider, рассчитанный по текущим меткам, и
+верхнюю границу из layout metrics. При переполнении после поворота высота
+ограничивается новым максимумом, а уже добавленные метки сохраняются. Slider
+отключён, когда измерения ещё не готовы или диапазон не имеет свободного
+интервала; его значение ограничено допустимым диапазоном.
 
 ## Автоматическое изменение высоты Frame при добавлении Label
 
@@ -131,42 +131,155 @@ Padding, поэтому учитываются переносы строк и с
 - [Frame автоматически вырос после третьей метки](./assets/lab4_result_auto_growth_expanded.png)
 - [Максимальная высота и отключённое добавление](./assets/lab4_result_auto_growth_limit.png)
 
-## Основные фрагменты
+## Реализация архитектуры MVVM
 
-Добавление меток:
+MVVM разделяет данные и правила (Model), представление (View) и управление
+состоянием/действиями экрана (ViewModel). В этой лабораторной:
+
+| Слой | Классы | Ответственность |
+|---|---|---|
+| Model | `LabelItem`, `FrameSettings`, `FramePadding`, `PaddingSide`, `Lab4LayoutMetrics` | Данные меток и Frame, тип стороны Padding, передача измеренных числовых метрик |
+| ViewModel | `Lab4ViewModel`, `Lab4UiState` | Состояние экрана, решения об изменении меток, высоты, Padding, тени и радиуса |
+| View | `Lab4Screen`, `FrameContainer`, `FrameMeasurement` | Compose-разметка, рендеринг состояния, пользовательские события и фактические UI-измерения |
+
+`Lab4Screen` — View: он собирает `StateFlow`, отображает данные и передаёт
+события в ViewModel. `Lab4ViewModel` наследуется от AndroidX `ViewModel`,
+владеет неизменяемым `Lab4UiState` и выполняет проверки перед каждым изменением.
+Модель `LabelItem` хранит `id` и отображаемый текст; `FrameSettings` содержит
+высоту, независимые значения четырёх Padding, `hasShadow` и `cornerRadiusDp`.
+Количество меток сохраняется в `SavedStateHandle`; так как метки этой работы
+генерируются последовательно (`Label 1`, `Label 2`, ...), ViewModel
+восстанавливает список из сохранённого количества без избыточного отдельного
+списка сохранённых строк.
+
+Данные проходят следующий путь:
+
+```text
+Пользователь
+    ↓ событие
+Lab4Screen (View)
+    ↓ вызов метода
+Lab4ViewModel
+    ↓ проверка правил и обновление состояния
+Model / Lab4UiState
+    ↓ StateFlow
+Lab4Screen (View) → обновлённый Compose UI
+```
+
+Сравнение с реализацией до рефакторинга:
+
+| До MVVM | После MVVM |
+|---|---|
+| Состояние находилось внутри `Lab4Screen` | Основное состояние принадлежит `Lab4ViewModel` |
+| Обработчик кнопки содержал расчёты и менял счётчик | Кнопка вызывает метод ViewModel; ViewModel проверяет метрики |
+| Высота, Padding и оформление были разрозненными переменными | Настройки собраны в `FrameSettings`, метки — в `LabelItem` |
+| Логику было сложно тестировать отдельно от Compose | Решения ViewModel проверяются unit-тестами с числовыми метриками |
+
+UI State — `StateFlow<Lab4UiState>`. Compose собирает его с учётом жизненного
+цикла через `collectAsStateWithLifecycle()`. После вызова метода ViewModel
+создаёт новое значение состояния; StateFlow уведомляет Compose, и Frame,
+Stepper и Slider перерисовываются по новым значениям.
+
+Например, для добавления метки:
 
 ```kotlin
-Button(onClick = { if (labelCount < 20) labelCount += 1 }) {
+// View: только передача события и чтение готового флага.
+Button(
+    onClick = lab4ViewModel::addLabel,
+    enabled = uiState.canAddLabel
+) {
     Text("Добавить Label")
 }
 ```
 
-Смена выбранного отступа:
-
 ```kotlin
-val current = when (selectedSide) {
-    "left" -> leftPadding
-    "top" -> topPadding
-    "right" -> rightPadding
-    else -> bottomPadding
+// ViewModel: проверка актуальных метрик и атомарное обновление метки/высоты.
+fun addLabel() {
+    updateState { state ->
+        val metrics = state.currentMetricsOrNull() ?: return@updateState state
+        if (!state.canAddLabel) return@updateState state
+
+        val nextHeight = metrics.requiredNextHeightDp
+        val nextId = state.labels.size + 1
+        state.copy(
+            labels = state.labels + LabelItem(nextId, "Label $nextId"),
+            settings = state.settings.copy(
+                heightDp = maxOf(state.settings.heightDp, nextHeight)
+            ),
+            layoutMetrics = null
+        )
+    }
 }
-setter((current + delta).coerceIn(0, 64))
 ```
 
-Одинаковая форма для фона, границы и тени:
+`Lab4UiState` содержит источники данных и производные UI-значения:
 
 ```kotlin
-val shape = RoundedCornerShape(cornerRadius.dp)
-Surface(
-    modifier = Modifier.fillMaxWidth().height(frameHeight),
-    shape = shape,
-    color = Color(0xFF1976D2),
-    border = BorderStroke(1.dp, Color(0xFF0D47A1)),
-    shadowElevation = if (hasShadow) 12.dp else 0.dp
+data class Lab4UiState(
+    val labels: List<LabelItem> = emptyList(),
+    val selectedPaddingSide: PaddingSide = PaddingSide.LEFT,
+    val settings: FrameSettings = FrameSettings(),
+    val layoutEpoch: Long = 0,
+    val layoutMetrics: Lab4LayoutMetrics? = null
 ) {
-    // содержимое контейнера
+    val canAddLabel: Boolean
+        get() = currentMetrics?.let { metrics ->
+            labels.size < MAX_LABEL_COUNT &&
+                metrics.requiredNextHeightDp <= metrics.maxFrameHeightDp
+        } ?: false
 }
 ```
+
+Фактические высоты текста и контейнера измеряются в `FrameMeasurement` на
+стороне View. Здесь доступны `TextMeasurer`, `LocalTextStyle`, `Density`,
+`LayoutDirection` и реальные ограничения Compose. Измеряются текущие метки,
+следующая метка и кандидаты с изменённым Padding; ViewModel получает только
+неизменяемые числа и идентификаторы состояния. Ни `TextMeasurer`, ни `Density`,
+`Context`, `Activity` или composable-объекты в ViewModel не передаются.
+
+```kotlin
+textMeasurer.measure(
+    text = label.text,
+    style = textStyle,
+    softWrap = true,
+    maxLines = Int.MAX_VALUE,
+    constraints = Constraints(maxWidth = labelWidthPx),
+    layoutDirection = layoutDirection
+).size.height
+```
+
+В `Lab4LayoutMetrics` включены количество меток, текущие Padding, выбранная
+сторона, ширина и `layoutEpoch`. После изменения размера окна View инвалидирует
+метрики, поэтому старый результат не пройдёт проверку ViewModel и не разрешит
+добавление. После получения новых замеров ViewModel корректирует допустимый
+диапазон и высоту. Измерения не сохраняются в `SavedStateHandle`.
+
+`SavedStateHandle` хранит количество меток, выбранную сторону, высоту, все четыре
+Padding, тень и радиус; измеренные размеры в нём отсутствуют. Благодаря
+`ViewModel` состояние переживает пересоздание Activity при повороте. После
+восстановления View повторно измеряет layout до включения действий, зависящих
+от измерений.
+
+Преимущества разделения: бизнес-правила можно проверить JVM unit-тестами без
+эмулятора; Compose-компоненты и замеры не протекают в ViewModel; правила
+добавления и изменения Padding не размножаются в обработчиках View; UI
+получает целостный снимок состояния.
+
+## Инструкция для демонстрации преподавателю
+
+1. В `model/LabelItem.kt` и `model/FrameSettings.kt` показать модели метки,
+   настроек Frame, Padding и типизированный `PaddingSide`.
+2. В `viewmodel/Lab4UiState.kt` показать состояние экрана и производные флаги
+   `canAddLabel`, `canIncreasePadding` и диапазон Slider.
+3. В `viewmodel/Lab4ViewModel.kt` показать `addLabel()`, `changeFrameHeight()`,
+   `increasePadding()`/`decreasePadding()` и управление тенью/радиусом.
+4. В `ui/Lab4Screen.kt` показать сбор `uiState` и обработчик кнопки:
+   `onClick = lab4ViewModel::addLabel`.
+5. В `ui/FrameMeasurement.kt` показать, что TextMeasurer остаётся во View, а в
+   ViewModel поступают только числовые метрики.
+6. На эмуляторе нажать «Добавить Label»: ViewModel проверяет возможность
+   добавления, обновляет состояние, и Compose автоматически обновляет Frame
+   вместе со Slider.
 
 ## Исправления после проверки
 
@@ -195,24 +308,34 @@ Surface(
   | Off | 30 dp | Скруглённый контейнер без тени |
   | On | 30 dp | Скруглённый контейнер с видимой тенью |
 
-- Дополнительно добавлены 20 меток: кнопка добавления отключилась на лимите,
-  метки прокручивались внутри Frame. Проверены независимые значения всех
-  четырёх отступов (по `4.dp`), возврат в меню и открытие лабораторных №1–3.
+- Добавление меток теперь ограничено фактической вместимостью Frame; прокрутка
+  сохраняется только как временная адаптация уже существующих меток после
+  уменьшения окна, а не как способ обойти проверку добавления.
+- Состояние Lab 4 вынесено из Compose в ViewModel. View передаёт туда
+  измеренные метрики как простые данные, а ViewModel отклоняет метрики,
+  относящиеся к предыдущему размеру или состоянию экрана.
 
 ## Проверка
 
-На эмуляторе `Pixel_10a` проверены:
+На эмуляторе `Pixel_10a` для текущей реализации проверены:
 
 1. Синий контейнер и органы управления.
-2. Добавление нескольких меток, ограничение на 20 меток и их внутреннюю прокрутку.
-3. Независимое изменение каждого из четырёх отступов по шагу `4 dp`.
-4. Выбор стороны `bottom` и обновление её числового значения.
-5. Picker с вариантами `left`, `top`, `right`, `bottom`.
-6. Минимальная и максимальная высота, включая доступность элементов управления.
-7. Поворот устройства с пересчётом Slider и прокруткой на маленькой доступной высоте.
-8. Все четыре комбинации HasShadow/CornerRadius из таблицы.
-9. Прокрутка меток внутри Frame и ограничение их количества.
-10. Возврат в меню и доступность лабораторных №1–3.
+2. Создание ViewModel с `SavedStateHandle`, первоначальный сбор состояния и
+   добавление меток.
+3. Пересчёт Slider после автоматического увеличения Frame и блокировка
+   добавления, если следующая метка не помещается.
+4. Изменение Padding, HasShadow и CornerRadius.
+5. Ручное изменение Slider с `239 dp` до `240 dp` без потери меток.
+6. Поворот устройства без потери меток и пересчёт доступной высоты.
+7. Возврат в меню и доступность лабораторных №1–3.
+
+Все 15 unit-тестов `Lab4ViewModelTest` проверяют начальное состояние,
+добавление без изменения высоты и с автоувеличением, защиту от двойного
+нажатия до повторного замера, максимум высоты и количества меток, нижнюю
+границу Slider, допустимые изменения Padding, эффекты HasShadow/CornerRadius,
+устаревшие метрики, уменьшение доступной высоты и восстановление данных из
+`SavedStateHandle`. Тесты используют заданные числовые метрики и не требуют
+Android Emulator.
 
 Скриншоты:
 
@@ -230,6 +353,7 @@ Surface(
 ## Сборка
 
 ```text
-./gradlew clean assembleDebug  — BUILD SUCCESSFUL
-./gradlew installDebug         — BUILD SUCCESSFUL
+./gradlew clean assembleDebug   — BUILD SUCCESSFUL
+./gradlew testDebugUnitTest     — BUILD SUCCESSFUL
+./gradlew installDebug          — BUILD SUCCESSFUL
 ```

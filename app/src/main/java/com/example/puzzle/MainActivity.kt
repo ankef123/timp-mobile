@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.puzzle.ui.theme.PuzzleTheme
+import com.example.puzzle.lab4.ui.Lab4Screen
 
 class MainActivity : ComponentActivity() {
     private enum class Screen {
