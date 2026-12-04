@@ -20,6 +20,7 @@ fun DemoMenuScreen(
     onLab2Click: () -> Unit,
     onLab3Click: () -> Unit,
     onLab4Click: () -> Unit,
+    onLab5Click: () -> Unit,
     onClassicClick: () -> Unit
 ) {
     Column(
@@ -60,6 +61,13 @@ fun DemoMenuScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Laboratory 4")
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(
+            onClick = onLab5Click,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Laboratory 5")
         }
         Spacer(modifier = Modifier.height(12.dp))
         Button(

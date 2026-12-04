@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.puzzle.ui.theme.PuzzleTheme
 import com.example.puzzle.lab4.ui.Lab4Screen
+import com.example.puzzle.lab5.ui.Lab5Screen
 
 class MainActivity : ComponentActivity() {
     private enum class Screen {
@@ -21,6 +22,7 @@ class MainActivity : ComponentActivity() {
         LAB2,
         LAB3,
         LAB4,
+        LAB5,
         SECOND
     }
 
@@ -45,6 +47,7 @@ class MainActivity : ComponentActivity() {
                         onLab2Click = { screen = Screen.LAB2 },
                         onLab3Click = { screen = Screen.LAB3 },
                         onLab4Click = { screen = Screen.LAB4 },
+                        onLab5Click = { screen = Screen.LAB5 },
                         onClassicClick = {
                             startActivity(Intent(this, ClassicActivity::class.java))
                         }
@@ -53,6 +56,7 @@ class MainActivity : ComponentActivity() {
                     Screen.LAB2 -> Lab2Screen()
                     Screen.LAB3 -> Lab3Screen()
                     Screen.LAB4 -> Lab4Screen()
+                    Screen.LAB5 -> Lab5Screen()
                     Screen.SECOND -> SecondScreen()
                 }
             }
