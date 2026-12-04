@@ -199,8 +199,8 @@ class Lab5ViewModelTest {
         override fun displayTime(instant: Instant, zoneId: String) =
             SystemTimeRepository().displayTime(instant, zoneId)
 
-        override fun validZoneIdOrUtc(zoneId: String): String =
-            SystemTimeRepository().validZoneIdOrUtc(zoneId)
+        override fun validPickerZoneIdOrUtc(zoneId: String): String =
+            SystemTimeRepository().validPickerZoneIdOrUtc(zoneId)
 
         suspend fun emit(instant: Instant) {
             updates.emit(instant)

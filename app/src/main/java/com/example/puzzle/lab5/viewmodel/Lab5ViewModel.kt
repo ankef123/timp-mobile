@@ -21,7 +21,7 @@ class Lab5ViewModel(
     private val timeRepository: TimeRepository
 ) : ViewModel() {
     private val selectedZoneId = MutableStateFlow(
-        timeRepository.validZoneIdOrUtc(
+        timeRepository.validPickerZoneIdOrUtc(
             savedStateHandle[KEY_SELECTED_ZONE_ID] ?: DEFAULT_ZONE_ID
         )
     )
@@ -38,7 +38,7 @@ class Lab5ViewModel(
     )
 
     fun selectTimeZone(zoneId: String) {
-        val validZoneId = timeRepository.validZoneIdOrUtc(zoneId)
+        val validZoneId = timeRepository.validPickerZoneIdOrUtc(zoneId)
         savedStateHandle[KEY_SELECTED_ZONE_ID] = validZoneId
         selectedZoneId.value = validZoneId
     }

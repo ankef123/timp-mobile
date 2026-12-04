@@ -2,6 +2,7 @@ package com.example.puzzle.lab5.model
 
 import java.time.Instant
 import java.time.ZoneId
+import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -52,6 +53,27 @@ class TimeRepositoryTest {
     }
 
     @Test
+    fun deviceZoneOutsidePickerIsFormattedAndPickerStillRejectsIt() {
+        val originalTimeZone = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("Europe/Berlin"))
+            val instant = Instant.parse("2026-12-04T15:42:08Z")
+
+            val deviceZoneId = repository.deviceZoneId()
+            val deviceTime = repository.displayTime(instant, deviceZoneId)
+
+            assertEquals("Europe/Berlin", deviceZoneId)
+            assertEquals(
+                TimeDisplay("16:42:08", "04.12.2026", "Europe/Berlin"),
+                deviceTime
+            )
+            assertEquals("UTC", repository.validPickerZoneIdOrUtc(deviceZoneId))
+        } finally {
+            TimeZone.setDefault(originalTimeZone)
+        }
+    }
+
+    @Test
     fun daylightSavingTransitionUsesZoneRules() {
         val beforeTransition = repository.displayTime(
             Instant.parse("2026-03-08T06:59:59Z"),
@@ -80,8 +102,8 @@ class TimeRepositoryTest {
 
     @Test
     fun invalidOrUnsupportedZoneFallsBackToUtc() {
-        assertEquals("UTC", repository.validZoneIdOrUtc("not/a-zone"))
-        assertEquals("UTC", repository.validZoneIdOrUtc("Europe/Paris"))
+        assertEquals("UTC", repository.validPickerZoneIdOrUtc("not/a-zone"))
+        assertEquals("UTC", repository.validPickerZoneIdOrUtc("Europe/Berlin"))
         assertEquals(
             TimeDisplay("00:00:00", "01.01.2027", "UTC"),
             repository.displayTime(

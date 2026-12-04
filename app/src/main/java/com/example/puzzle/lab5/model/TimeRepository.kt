@@ -19,7 +19,7 @@ interface TimeRepository {
 
     fun displayTime(instant: Instant, zoneId: String): TimeDisplay
 
-    fun validZoneIdOrUtc(zoneId: String): String
+    fun validPickerZoneIdOrUtc(zoneId: String): String
 }
 
 class SystemTimeRepository(
@@ -32,7 +32,17 @@ class SystemTimeRepository(
         TimeZoneItem("Europe/Moscow", "Europe/Moscow — Москва"),
         TimeZoneItem("Asia/Tokyo", "Asia/Tokyo — Токио"),
         TimeZoneItem("America/New_York", "America/New_York — Нью-Йорк"),
-        TimeZoneItem("Asia/Dubai", "Asia/Dubai — Дубай")
+        TimeZoneItem("Asia/Dubai", "Asia/Dubai — Дубай"),
+        TimeZoneItem("Europe/London", "Europe/London — Лондон"),
+        TimeZoneItem("Europe/Paris", "Europe/Paris — Париж"),
+        TimeZoneItem("Asia/Kolkata", "Asia/Kolkata — Калькутта"),
+        TimeZoneItem("Asia/Singapore", "Asia/Singapore — Сингапур"),
+        TimeZoneItem("Asia/Shanghai", "Asia/Shanghai — Шанхай"),
+        TimeZoneItem("Australia/Sydney", "Australia/Sydney — Сидней"),
+        TimeZoneItem("America/Los_Angeles", "America/Los_Angeles — Лос-Анджелес"),
+        TimeZoneItem("America/Sao_Paulo", "America/Sao_Paulo — Сан-Паулу"),
+        TimeZoneItem("Africa/Cairo", "Africa/Cairo — Каир"),
+        TimeZoneItem("Pacific/Auckland", "Pacific/Auckland — Окленд")
     )
 
     init {
@@ -49,7 +59,7 @@ class SystemTimeRepository(
     override fun deviceZoneId(): String = ZoneId.systemDefault().id
 
     override fun displayTime(instant: Instant, zoneId: String): TimeDisplay {
-        val validZoneId = validZoneIdOrUtc(zoneId)
+        val validZoneId = zoneIdOrUtc(zoneId)
         val zonedDateTime = instant.atZone(ZoneId.of(validZoneId))
         return TimeDisplay(
             time = timeFormatter.format(zonedDateTime),
@@ -58,14 +68,15 @@ class SystemTimeRepository(
         )
     }
 
-    override fun validZoneIdOrUtc(zoneId: String): String {
-        val isSupported = timeZones.any { it.id == zoneId }
-        if (!isSupported) return UTC_ZONE_ID
-        return try {
-            ZoneId.of(zoneId).id
-        } catch (_: DateTimeException) {
-            UTC_ZONE_ID
-        }
+    override fun validPickerZoneIdOrUtc(zoneId: String): String {
+        if (timeZones.none { it.id == zoneId }) return UTC_ZONE_ID
+        return zoneIdOrUtc(zoneId)
+    }
+
+    private fun zoneIdOrUtc(zoneId: String): String = try {
+        ZoneId.of(zoneId).id
+    } catch (_: DateTimeException) {
+        UTC_ZONE_ID
     }
 
     private companion object {
