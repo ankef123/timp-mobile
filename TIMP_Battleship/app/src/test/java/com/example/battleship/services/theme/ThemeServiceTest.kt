@@ -17,4 +17,10 @@ class ThemeServiceTest {
         assertEquals(ThemeMode.LIGHT, ThemeService.activeMode(ThemeMode.SCHEDULED, false, 1200, 480, LocalTime.of(22, 0)))
         assertEquals(ThemeMode.LIGHT, ThemeService.activeMode(ThemeMode.SCHEDULED, false, 1200, 480, LocalTime.of(5, 0)))
     }
+
+    @Test
+    fun equalScheduleTimesSwitchFromDarkToLightAtTheConfiguredBoundary() {
+        assertEquals(ThemeMode.DARK, ThemeService.activeMode(ThemeMode.SCHEDULED, false, 480, 480, LocalTime.of(7, 59)))
+        assertEquals(ThemeMode.LIGHT, ThemeService.activeMode(ThemeMode.SCHEDULED, false, 480, 480, LocalTime.of(8, 0)))
+    }
 }

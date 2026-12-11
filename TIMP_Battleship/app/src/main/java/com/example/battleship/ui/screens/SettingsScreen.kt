@@ -10,12 +10,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.battleship.R
 import com.example.battleship.viewmodel.SettingsViewModel
 import com.example.battleship.ui.components.AppBottomBar
+import com.example.battleship.ui.LocaleFormatting
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -28,6 +30,8 @@ fun SettingsScreen(
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     var editingLightTime by remember { mutableStateOf(false) }
     var editingDarkTime by remember { mutableStateOf(false) }
+    var scheduleError by remember { mutableStateOf(false) }
+    val locale = LocaleFormatting.applicationLocale(LocalContext.current)
     Scaffold(bottomBar = { AppBottomBar("settings", onHome, onStatistics, onSettings = {}) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
@@ -44,11 +48,11 @@ fun SettingsScreen(
             }
             Text(stringResource(R.string.settings_schedule))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { editingLightTime = true }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_light_time, ui.lightMinutes.toClockTime()))
+                OutlinedButton(onClick = { scheduleError = false; editingLightTime = true }, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.settings_light_time, "%02d:%02d".format(locale, ui.lightMinutes / 60, ui.lightMinutes % 60)))
                 }
-                OutlinedButton(onClick = { editingDarkTime = true }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_dark_time, ui.darkMinutes.toClockTime()))
+                OutlinedButton(onClick = { scheduleError = false; editingDarkTime = true }, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.settings_dark_time, "%02d:%02d".format(locale, ui.darkMinutes / 60, ui.darkMinutes % 60)))
                 }
             }
             if (editingLightTime || editingDarkTime) {
@@ -63,14 +67,29 @@ fun SettingsScreen(
                     title = {
                         Text(stringResource(if (editingLightTime) R.string.settings_pick_light_time else R.string.settings_pick_dark_time))
                     },
-                    text = { TimePicker(state = timeState) },
+                    text = {
+                        Column {
+                            TimePicker(state = timeState)
+                            if (scheduleError) {
+                                Text(
+                                    stringResource(R.string.settings_equal_times_error),
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                    },
                     confirmButton = {
                         TextButton(onClick = {
                             val minutes = timeState.hour * 60 + timeState.minute
-                            if (editingLightTime) viewModel.setLightMinutes(minutes)
-                            else viewModel.setDarkMinutes(minutes)
-                            editingLightTime = false
-                            editingDarkTime = false
+                            val otherTime = if (editingLightTime) ui.darkMinutes else ui.lightMinutes
+                            if (minutes == otherTime) {
+                                scheduleError = true
+                            } else {
+                                if (editingLightTime) viewModel.setLightMinutes(minutes)
+                                else viewModel.setDarkMinutes(minutes)
+                                editingLightTime = false
+                                editingDarkTime = false
+                            }
                         }) { Text(stringResource(R.string.settings_save)) }
                     },
                     dismissButton = {
@@ -98,7 +117,6 @@ fun SettingsScreen(
                     FilterChip(selected = ui.difficulty == it.first, onClick = { viewModel.setDifficulty(it.first) }, label = { Text(stringResource(it.second)) })
                 }
             }
-
             Text(stringResource(R.string.settings_placement))
             Row {
                 FilterChip(
@@ -117,5 +135,3 @@ fun SettingsScreen(
         }
     }
 }
-
-private fun Int.toClockTime(): String = "%02d:%02d".format(this / 60, this % 60)

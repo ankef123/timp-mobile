@@ -117,7 +117,8 @@ class MainActivity : AppCompatActivity() {
                     navController = navController,
                     repository = container.repository,
                     placementService = container.placementService,
-                    gameEngine = container.gameEngine
+                    gameEngine = container.gameEngine,
+                    sessionStatistics = container.sessionStatistics
                 )
             }
             clockRevision

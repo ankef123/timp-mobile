@@ -5,6 +5,7 @@ import com.example.battleship.data.database.BattleshipDatabase
 import com.example.battleship.data.repository.GameRepository
 import com.example.battleship.services.game.GameEngine
 import com.example.battleship.services.game.ShipPlacementService
+import com.example.battleship.services.SessionStatisticsService
 
 class AppContainer(context: Context) {
     val database = BattleshipDatabase.get(context)
@@ -16,4 +17,9 @@ class AppContainer(context: Context) {
     )
     val gameEngine = GameEngine()
     val placementService = ShipPlacementService()
+    val sessionStatistics = processSessionStatistics
+
+    private companion object {
+        val processSessionStatistics = SessionStatisticsService()
+    }
 }

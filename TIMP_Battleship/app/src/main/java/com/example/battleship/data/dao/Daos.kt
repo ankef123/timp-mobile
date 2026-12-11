@@ -14,8 +14,6 @@ interface GameResultDao {
     suspend fun getById(gameId: String): GameResultEntity?
     @Query("SELECT * FROM game_results WHERE difficulty = :difficulty ORDER BY score DESC LIMIT 1")
     suspend fun bestByDifficulty(difficulty: String): GameResultEntity?
-    @Query("SELECT * FROM game_results WHERE difficulty = :difficulty AND gameId != :excludedId ORDER BY score DESC LIMIT 1")
-    suspend fun bestByDifficultyExcluding(difficulty: String, excludedId: String): GameResultEntity?
     @Query("SELECT * FROM game_results ORDER BY score DESC LIMIT 1")
     suspend fun bestOverall(): GameResultEntity?
     @Insert(onConflict = OnConflictStrategy.IGNORE)

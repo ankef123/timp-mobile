@@ -6,33 +6,41 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.ViewModelProvider
 import com.example.battleship.data.entity.GameResultEntity
 import com.example.battleship.data.repository.GameRepository
+import com.example.battleship.data.repository.GamePersistence
 import com.example.battleship.model.*
 import com.example.battleship.services.bot.BotStrategy
 import com.example.battleship.services.bot.BotTurnRunner
 import com.example.battleship.services.bot.BotTurnWorker
 import com.example.battleship.services.game.*
+import com.example.battleship.services.SessionStatisticsService
+import com.example.battleship.data.repository.SaveResult
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.UUID
 
 class GameViewModel(
     private val gameId: String,
-    private val repository: GameRepository,
+    private val repository: GamePersistence,
     private val engine: GameEngine = GameEngine(),
     strategyFor: (Difficulty) -> BotStrategy = BotTurnRunner::defaultStrategy,
     botDelayMillis: Long = 650L,
-    botWait: suspend (Long) -> Unit = { delay(it) }
+    botWait: suspend (Long) -> Unit = { delay(it) },
+    private val sessionStatistics: SessionStatisticsService = SessionStatisticsService(),
+    private val timer: GameTimer = GameTimer()
 ) : ViewModel() {
-    private val timer = GameTimer()
     private val persistenceMutex = Mutex()
     private var timerJob: Job? = null
     private var gameState: GameState? = null
+    private var restarting = false
+    private var savingAndExiting = false
+    private var isForeground = true
     private var pendingFinish: GameState? = null
     private var pendingSave: GameState? = null
-    private var lastPersistedRevision = 0L
+    private var logicalRevision = 0L
     private val botRunner = BotTurnRunner(engine, strategyFor, botWait, botDelayMillis)
     private val botWorker by lazy {
         BotTurnWorker(
@@ -44,7 +52,7 @@ class GameViewModel(
                 if (latest?.gameId != outcome.state.gameId || latest.phase != GamePhase.BOT_TURN) {
                     false
                 } else {
-                    val state = outcome.state.copy(activeDurationMillis = timer.durationMillis())
+                    val state = advance(outcome.state.copy(activeDurationMillis = timer.durationMillis()))
                     publish(state, state.botMessage(outcome.result))
                     persistAndWait(state)
                     if (state.phase == GamePhase.FINISHED) {
@@ -70,18 +78,22 @@ class GameViewModel(
             if (state == null) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    loadError = "Сохранённая партия не найдена или повреждена"
+                    loadError = GameUiError.GAME_LOAD_FAILED
                 )
                 return@launch
             }
             publish(state, elapsedMillis = state.activeDurationMillis)
-            lastPersistedRevision = state.revision
+            logicalRevision = state.revision
             timer.restore(state.activeDurationMillis)
             if (state.phase != GamePhase.PAUSED && state.phase != GamePhase.FINISHED) {
-                timer.start()
-                startTimerUpdates()
+                if (isForeground) {
+                    timer.start()
+                    startTimerUpdates()
+                    if (state.phase == GamePhase.BOT_TURN) scheduleBot()
+                } else {
+                    pause()
+                }
             }
-            if (state.phase == GamePhase.BOT_TURN) scheduleBot()
             if (state.phase == GamePhase.FINISHED) finish(state)
         }
     }
@@ -91,7 +103,7 @@ class GameViewModel(
         if (current.phase != GamePhase.PLAYER_TURN) return
         val outcome = engine.shoot(current, position, byPlayer = true)
         if (!outcome.isValid) return
-        val state = outcome.state.copy(activeDurationMillis = timer.durationMillis())
+        val state = advance(outcome.state.copy(activeDurationMillis = timer.durationMillis()))
         publish(state, state.playerMessage(outcome.result))
         persist(state)
         if (state.phase == GamePhase.BOT_TURN) scheduleBot()
@@ -104,18 +116,23 @@ class GameViewModel(
         botWorker.cancel()
         timer.pause()
         stopTimerUpdates()
-        val paused = current.copy(
+        val paused = advance(current.copy(
             phase = GamePhase.PAUSED,
             resumedPhase = current.phase,
             activeDurationMillis = timer.durationMillis()
-        )
+        ))
         publish(paused)
         persist(paused)
     }
 
     fun pauseForBackground() {
+        isForeground = false
         val state = gameState ?: return
         if (state.phase == GamePhase.PLAYER_TURN || state.phase == GamePhase.BOT_TURN) pause()
+    }
+
+    fun onForeground() {
+        isForeground = true
     }
 
     fun resume() {
@@ -125,34 +142,53 @@ class GameViewModel(
             ?: return
         timer.restore(current.activeDurationMillis)
         timer.start()
-        val state = current.copy(phase = resumed, resumedPhase = null, activeDurationMillis = timer.durationMillis())
+        val state = advance(current.copy(phase = resumed, resumedPhase = null, activeDurationMillis = timer.durationMillis()))
         publish(state)
         persist(state)
         startTimerUpdates()
         if (resumed == GamePhase.BOT_TURN) scheduleBot()
     }
 
-    fun restart() {
+    fun restart(onRestarted: (String) -> Unit) {
+        if (restarting) return
         botWorker.cancel()
         val current = gameState ?: return
-        val placement = ShipPlacementService()
-        val newState = engine.createGame(current.gameId, current.difficulty, placement.generateFleet())
-            .copy(revision = current.revision + 1)
-        timer.restore(0)
-        timer.start()
-        publish(newState, message = GameMessage.NONE)
-        persist(newState)
-        startTimerUpdates()
+        restarting = true
+        timer.pause()
+        stopTimerUpdates()
+        viewModelScope.launch {
+            try {
+                val newId = UUID.randomUUID().toString()
+                val placement = ShipPlacementService()
+                val newState = engine.createGame(newId, current.difficulty, placement.generateFleet())
+                repository.beginSession(newState)
+                logicalRevision = newState.revision
+                timer.restore(0)
+                timer.start()
+                publish(newState, message = GameMessage.NONE, elapsedMillis = 0L, saveError = null)
+                startTimerUpdates()
+                onRestarted(newId)
+            } catch (_: SQLException) {
+                _uiState.value = _uiState.value.copy(saveError = GameUiError.SAVE_FAILED)
+            } finally {
+                restarting = false
+            }
+        }
     }
 
-    fun saveAndExit(onSaved: () -> Unit) {
-        val current = gameState ?: return onSaved()
+    fun saveAndExit(onComplete: (Boolean) -> Unit) {
+        if (savingAndExiting) return
+        val current = gameState ?: return onComplete(false)
+        savingAndExiting = true
         botWorker.cancel()
         timer.pause()
         stopTimerUpdates()
-        val state = current.copy(activeDurationMillis = timer.durationMillis())
+        val state = advance(current.copy(activeDurationMillis = timer.durationMillis()))
         publish(state)
-        persist(state, onSuccess = onSaved)
+        persist(state) { saved ->
+            savingAndExiting = false
+            onComplete(saved)
+        }
     }
 
     private fun scheduleBot() {
@@ -177,9 +213,9 @@ class GameViewModel(
         timerJob = null
     }
 
-    private fun persist(state: GameState, onSuccess: (() -> Unit)? = null) {
+    private fun persist(state: GameState, onComplete: ((Boolean) -> Unit)? = null) {
         viewModelScope.launch {
-            if (persistAndWait(state)) onSuccess?.invoke()
+            onComplete?.invoke(persistAndWait(state))
         }
     }
 
@@ -187,20 +223,27 @@ class GameViewModel(
         return persistenceMutex.withLock {
             val active = gameState
             if (active?.gameId != state.gameId || _uiState.value.finishedGameId == state.gameId) return@withLock false
-            val next = state.copy(
-                revision = maxOf(state.revision, lastPersistedRevision) + 1,
-                lastSavedAt = System.currentTimeMillis()
-            )
+            val next = state.copy(lastSavedAt = System.currentTimeMillis())
             try {
-                repository.save(next)
-                lastPersistedRevision = next.revision
+                val saveResult = withContext(NonCancellable) { repository.save(next) }
+                if (saveResult != SaveResult.SAVED) {
+                    if (saveResult == SaveResult.ALREADY_FINISHED) {
+                        if (gameState == state) pendingSave = null
+                        return@withLock false
+                    }
+                    if (gameState == state) {
+                        pendingSave = state
+                        _uiState.value = _uiState.value.copy(saveError = GameUiError.SAVE_FAILED)
+                    }
+                    return@withLock false
+                }
                 if (gameState == state) gameState = next
                 pendingSave = null
                 _uiState.value = _uiState.value.copy(saveError = null)
                 true
-            } catch (error: SQLException) {
+            } catch (_: SQLException) {
                 pendingSave = gameState ?: state
-                _uiState.value = _uiState.value.copy(saveError = error.message ?: "Не удалось сохранить партию")
+                _uiState.value = _uiState.value.copy(saveError = GameUiError.SAVE_FAILED)
                 false
             }
         }
@@ -226,12 +269,13 @@ class GameViewModel(
         )
         viewModelScope.launch {
             try {
-                repository.finishAndDelete(entity)
+                val result = repository.finishAndDelete(entity)
+                sessionStatistics.record(result.result.score)
                 publish(finished, elapsedMillis = finished.activeDurationMillis)
                 _uiState.value = _uiState.value.copy(finishedGameId = finished.gameId, saveError = null)
                 pendingFinish = null
-            } catch (error: SQLException) {
-                _uiState.value = _uiState.value.copy(saveError = error.message ?: "Не удалось сохранить результат")
+            } catch (_: SQLException) {
+                _uiState.value = _uiState.value.copy(saveError = GameUiError.RESULT_SAVE_FAILED)
             }
         }
     }
@@ -249,7 +293,7 @@ class GameViewModel(
         state: GameState,
         message: GameMessage? = null,
         elapsedMillis: Long = _uiState.value.elapsedMillis,
-        saveError: String? = _uiState.value.saveError
+        saveError: GameUiError? = _uiState.value.saveError
     ) {
         val previousUi = _uiState.value
         gameState = state
@@ -269,12 +313,18 @@ class GameViewModel(
             playerShipsRemaining = state.playerBoard.ships.count { !it.isSunk },
             enemyShipsRemaining = state.enemyBoard.ships.count { !it.isSunk },
             message = message ?: previousUi.message,
-            shotEventId = previousUi.shotEventId + if (message != null) 1 else 0,
+            shotEventId = if (message != null) state.revision else previousUi.shotEventId,
             elapsedMillis = elapsedMillis,
             isPaused = state.phase == GamePhase.PAUSED,
             finishedGameId = previousUi.finishedGameId,
             saveError = saveError
         )
+    }
+
+    private fun advance(state: GameState): GameState {
+        val next = state.copy(revision = maxOf(logicalRevision, state.revision) + 1)
+        logicalRevision = next.revision
+        return next
     }
 
     private fun GameState.playerMessage(result: ShotResult) = when (result) {
@@ -297,13 +347,14 @@ class GameViewModel(
 
     class Factory(
         private val gameId: String,
-        private val repository: GameRepository,
-        private val engine: GameEngine
+        private val repository: GamePersistence,
+        private val engine: GameEngine,
+        private val sessionStatistics: SessionStatisticsService
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             require(modelClass.isAssignableFrom(GameViewModel::class.java))
-            return GameViewModel(gameId, repository, engine) as T
+            return GameViewModel(gameId, repository, engine, sessionStatistics = sessionStatistics) as T
         }
     }
 }

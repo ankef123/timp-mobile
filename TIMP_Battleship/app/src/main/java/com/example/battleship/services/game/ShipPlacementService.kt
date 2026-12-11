@@ -5,6 +5,8 @@ import com.example.battleship.model.Ship
 import com.example.battleship.model.ShipOrientation
 import kotlin.random.Random
 
+enum class PlacementError { INVALID_SIZE, INVALID_FLEET, DUPLICATE_SIZE, OUT_OF_BOUNDS, TOUCHING }
+
 class ShipPlacementService(private val random: Random = Random.Default) {
     val fleetSizes = listOf(4, 3, 3, 2, 2, 2, 1, 1, 1, 1)
 
@@ -43,16 +45,16 @@ class ShipPlacementService(private val random: Random = Random.Default) {
         size: Int,
         position: Position,
         orientation: ShipOrientation
-    ): String? {
-        if (size !in 1..4 || countForSize(size) == 0) return "Недопустимый размер корабля"
-        if (!isValidPartialFleet(ships)) return "Текущее расположение флота некорректно"
+    ): PlacementError? {
+        if (size !in 1..4 || countForSize(size) == 0) return PlacementError.INVALID_SIZE
+        if (!isValidPartialFleet(ships)) return PlacementError.INVALID_FLEET
         if (ships.count { it.size == size } >= countForSize(size)) {
-            return "Корабль такого размера уже размещён"
+            return PlacementError.DUPLICATE_SIZE
         }
-        val positions = positionsFor(position, size, orientation) ?: return "Корабль выходит за границы поля"
+        val positions = positionsFor(position, size, orientation) ?: return PlacementError.OUT_OF_BOUNDS
         if (ships.any { ship -> positions.any { it in ship.positions } || positions.any { p ->
                 ship.positions.any { s -> kotlin.math.abs(p.row - s.row) <= 1 && kotlin.math.abs(p.column - s.column) <= 1 }
-            } }) return "Корабли не должны соприкасаться"
+            } }) return PlacementError.TOUCHING
         return null
     }
 

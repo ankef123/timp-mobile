@@ -2,6 +2,7 @@ package com.example.battleship.ui.screens
 
 import android.media.AudioManager
 import android.media.ToneGenerator
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.layout.*
@@ -10,6 +11,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -28,21 +32,29 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.battleship.ui.components.BattleBoard
 import com.example.battleship.model.GamePhase.*
 import com.example.battleship.viewmodel.GameMessage
+import com.example.battleship.viewmodel.GameUiError
 import com.example.battleship.viewmodel.GameViewModel
+import com.example.battleship.ui.LocaleFormatting
 
 @Composable
 fun GameScreen(viewModel: GameViewModel, onPause: () -> Unit, onFinished: (String) -> Unit) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(ui.finishedGameId) { ui.finishedGameId?.let(onFinished) }
+    BackHandler(enabled = ui.phase == PLAYER_TURN || ui.phase == BOT_TURN) {
+        onPause()
+    }
     val context = LocalContext.current.applicationContext
+    val locale = LocaleFormatting.applicationLocale(context)
     val preferences by context.battleshipDataStore.data.collectAsStateWithLifecycle(initialValue = androidx.datastore.preferences.core.emptyPreferences())
     val soundEnabled by rememberUpdatedState(preferences[booleanPreferencesKey("sound")] ?: true)
     val vibrationEnabled by rememberUpdatedState(preferences[booleanPreferencesKey("vibration")] ?: true)
     val animationsEnabled = preferences[booleanPreferencesKey("animations")] ?: true
+    var lastHandledShotEvent by rememberSaveable(ui.gameId) { mutableLongStateOf(0L) }
     val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val haptic = LocalHapticFeedback.current
-    LaunchedEffect(ui.shotEventId) {
-        if (ui.shotEventId > 0L && ui.message != GameMessage.NONE) {
+    LaunchedEffect(ui.gameId, ui.shotEventId) {
+        if (ui.shotEventId > lastHandledShotEvent && ui.message != GameMessage.NONE) {
+            lastHandledShotEvent = ui.shotEventId
             if (vibrationEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             if (soundEnabled) {
                 val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 65)
@@ -61,8 +73,14 @@ fun GameScreen(viewModel: GameViewModel, onPause: () -> Unit, onFinished: (Strin
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel) {
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) viewModel.onForeground()
+        else viewModel.pauseForBackground()
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) viewModel.pauseForBackground()
+            when (event) {
+                Lifecycle.Event.ON_START -> viewModel.onForeground()
+                Lifecycle.Event.ON_STOP -> viewModel.pauseForBackground()
+                else -> Unit
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -73,10 +91,9 @@ fun GameScreen(viewModel: GameViewModel, onPause: () -> Unit, onFinished: (Strin
             return@Scaffold
         }
         if (ui.phase == null) {
-            val loadError = if (ui.loadError == "Сохранённая партия не найдена или повреждена") {
-                stringResource(R.string.game_load_error)
-            } else {
-                ui.loadError ?: stringResource(R.string.game_unavailable)
+            val loadError = when (ui.loadError) {
+                GameUiError.GAME_LOAD_FAILED -> stringResource(R.string.game_load_error)
+                else -> stringResource(R.string.game_unavailable)
             }
             Text(loadError, Modifier.padding(padding))
             return@Scaffold
@@ -106,9 +123,9 @@ fun GameScreen(viewModel: GameViewModel, onPause: () -> Unit, onFinished: (Strin
                 ) { Text(stringResource(if (ui.phase == PAUSED) R.string.game_continue else R.string.game_pause)) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(stringResource(R.string.game_score, ui.score))
+                Text(stringResource(R.string.game_score, LocaleFormatting.number(ui.score, locale)))
                 val seconds = ui.elapsedMillis / 1000
-                Text(stringResource(R.string.game_time, seconds / 60, seconds % 60))
+                Text(stringResource(R.string.game_time, LocaleFormatting.duration(seconds, locale)))
             }
             Text(stringResource(when (ui.phase) {
                 PLAYER_TURN -> R.string.game_player_turn
@@ -169,9 +186,9 @@ fun GameScreen(viewModel: GameViewModel, onPause: () -> Unit, onFinished: (Strin
             messageId?.let { Text(stringResource(it)) }
             ui.saveError?.let {
                 val localizedError = when (it) {
-                    "Не удалось сохранить партию" -> stringResource(R.string.game_save_error)
-                    "Не удалось сохранить результат" -> stringResource(R.string.result_save_error)
-                    else -> it
+                    GameUiError.SAVE_FAILED -> stringResource(R.string.game_save_error)
+                    GameUiError.RESULT_SAVE_FAILED -> stringResource(R.string.result_save_error)
+                    GameUiError.GAME_LOAD_FAILED -> stringResource(R.string.game_load_error)
                 }
                 Text(localizedError, color = MaterialTheme.colorScheme.error)
                 Button(

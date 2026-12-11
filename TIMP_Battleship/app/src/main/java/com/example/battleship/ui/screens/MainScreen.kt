@@ -15,8 +15,8 @@ import androidx.compose.ui.unit.dp
 import com.example.battleship.data.entity.SavedGameEntity
 import com.example.battleship.R
 import com.example.battleship.ui.components.AppBottomBar
-import java.text.DateFormat
-import java.util.Date
+import com.example.battleship.ui.LocaleFormatting
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun MainScreen(
@@ -30,6 +30,7 @@ fun MainScreen(
     onStats: () -> Unit,
     onSettings: () -> Unit
 ) {
+    val locale = LocaleFormatting.applicationLocale(LocalContext.current)
     Scaffold(
         bottomBar = { AppBottomBar("home", onHome = {}, onStatistics = onStats, onSettings = onSettings) }
     ) { padding ->
@@ -41,8 +42,8 @@ fun MainScreen(
             Spacer(Modifier.height(24.dp))
             Text("⚓", style = MaterialTheme.typography.displayLarge)
             Text(stringResource(R.string.game_title), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
-            Text("Battleship", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-            Text(stringResource(R.string.home_best, bestScore), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.app_subtitle), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.home_best, LocaleFormatting.number(bestScore, locale)), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.weight(1f))
             Button(onClick = onNewGame, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.home_new_game)) }
             OutlinedButton(onClick = onContinue, enabled = saved != null, modifier = Modifier.fillMaxWidth()) {
@@ -50,7 +51,7 @@ fun MainScreen(
             }
             saved?.let {
                 val stage = stringResource(if (it.phase == "PLACEMENT") R.string.home_placement else R.string.home_game)
-                Text("$stage • ${DateFormat.getDateTimeInstance().format(Date(it.updatedAt))}", style = MaterialTheme.typography.bodySmall)
+                Text("$stage • ${LocaleFormatting.dateTime(it.updatedAt, locale)}", style = MaterialTheme.typography.bodySmall)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onRules, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.home_rules)) }

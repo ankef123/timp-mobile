@@ -7,6 +7,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -67,19 +68,49 @@ class BotTurnWorker(
     private val currentState: () -> GameState?,
     private val onShot: suspend (ShotOutcome) -> Boolean
 ) {
+    private val lock = Any()
     private var job: Job? = null
+    private var requestedSessionId: String? = null
 
-    val isActive: Boolean get() = job?.isActive == true
+    val isActive: Boolean get() = synchronized(lock) { job?.isActive == true }
 
     fun start(sessionId: String) {
-        if (isActive) return
-        job = scope.launch {
-            runner.run(sessionId, currentState, onShot)
+        synchronized(lock) {
+            requestedSessionId = sessionId
+            if (job?.isActive != true) launchWorkerLocked()
         }
     }
 
     fun cancel() {
-        job?.cancel()
-        job = null
+        synchronized(lock) {
+            requestedSessionId = null
+            job?.cancel()
+            job = null
+        }
+    }
+
+    private fun launchWorkerLocked() {
+        val worker = scope.launch(start = CoroutineStart.LAZY) { runRequests() }
+        job = worker
+        worker.start()
+    }
+
+    private suspend fun runRequests() {
+        val worker = currentCoroutineContext()[Job] ?: return
+        try {
+            while (currentCoroutineContext().isActive) {
+                val sessionId = synchronized(lock) {
+                    requestedSessionId.also { requestedSessionId = null }
+                } ?: break
+                runner.run(sessionId, currentState, onShot)
+            }
+        } finally {
+            synchronized(lock) {
+                if (job === worker) {
+                    job = null
+                    if (requestedSessionId != null) launchWorkerLocked()
+                }
+            }
+        }
     }
 }

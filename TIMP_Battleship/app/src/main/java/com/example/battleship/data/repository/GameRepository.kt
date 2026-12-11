@@ -13,42 +13,54 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+enum class SaveResult {
+    SAVED,
+    NO_ACTIVE_SESSION,
+    SESSION_MISMATCH,
+    STALE_REVISION,
+    ALREADY_FINISHED
+}
+
+sealed interface FinishResult {
+    val result: GameResultEntity
+
+    data class Saved(override val result: GameResultEntity) : FinishResult
+    data class AlreadyFinished(override val result: GameResultEntity) : FinishResult
+}
+
 class GameRepository(
     private val results: GameResultDao,
     private val saved: SavedGameDao,
     private val settings: GameSettingsDao,
     private val database: BattleshipDatabase,
     private val codec: GameSnapshotCodec = GameSnapshotCodec()
-) {
+) : ResultReader, GamePersistence {
     private val writes = Mutex()
 
     fun observeResults(): Flow<List<GameResultEntity>> = results.observeAll()
     fun observeSaved(): Flow<SavedGameEntity?> = saved.observeActive()
-    suspend fun getSaved(): SavedGameEntity? = saved.getActive()
-    suspend fun getResult(id: String): GameResultEntity? = results.getById(id)
-    suspend fun best(difficulty: String): GameResultEntity? = results.bestByDifficulty(difficulty)
-    suspend fun bestBefore(difficulty: String, gameId: String): GameResultEntity? =
-        results.bestByDifficultyExcluding(difficulty, gameId)
-    suspend fun allTimeBest(): GameResultEntity? = results.bestOverall()
+    override suspend fun getSaved(): SavedGameEntity? = saved.getActive()
+    override suspend fun getResult(id: String): GameResultEntity? = results.getById(id)
+    override suspend fun best(difficulty: String): GameResultEntity? = results.bestByDifficulty(difficulty)
+    override suspend fun allTimeBest(): GameResultEntity? = results.bestOverall()
     suspend fun settings(): GameSettingsEntity = settings.get() ?: GameSettingsEntity()
     fun observeSettings(): Flow<GameSettingsEntity?> = settings.observe()
     suspend fun updateSettings(value: GameSettingsEntity) = settings.upsert(value)
 
-    suspend fun beginSession(state: GameState) = writes.withLock {
+    override suspend fun beginSession(state: GameState) = writes.withLock {
         val entity = state.toEntity()
         database.withTransaction { saved.replaceActive(entity) }
     }
 
-    suspend fun save(state: GameState) = writes.withLock {
+    override suspend fun save(state: GameState): SaveResult = writes.withLock {
         database.withTransaction {
-            if (results.getById(state.gameId) != null) return@withTransaction
+            if (results.getById(state.gameId) != null) return@withTransaction SaveResult.ALREADY_FINISHED
             val active = saved.getActive()
-            if (active != null && active.gameId != state.gameId) return@withTransaction
-            if (active != null) {
-                val old = (codec.decode(active.snapshotJson) as? SnapshotRead.Valid)?.state
-                if (old != null && old.revision > state.revision) return@withTransaction
-            }
+                ?: return@withTransaction SaveResult.NO_ACTIVE_SESSION
+            if (active.gameId != state.gameId) return@withTransaction SaveResult.SESSION_MISMATCH
+            if (active.revision >= state.revision) return@withTransaction SaveResult.STALE_REVISION
             saved.upsert(state.toEntity())
+            SaveResult.SAVED
         }
     }
 
@@ -58,14 +70,26 @@ class GameRepository(
         }
     }
 
-    suspend fun finishAndDelete(entity: GameResultEntity) = writes.withLock {
+    override suspend fun finishAndDelete(entity: GameResultEntity): FinishResult = writes.withLock {
         database.withTransaction {
-            results.insert(entity)
+            val existing = results.getById(entity.gameId)
+            if (existing != null) {
+                saved.delete(entity.gameId)
+                return@withTransaction FinishResult.AlreadyFinished(existing)
+            }
+            val previousBest = results.bestByDifficulty(entity.difficulty)?.score ?: 0
+            val completed = entity.copy(isNewRecord = entity.score > previousBest)
+            results.insert(completed)
+            val persisted = checkNotNull(results.getById(entity.gameId)) {
+                "The game result was not persisted"
+            }
             saved.delete(entity.gameId)
+            if (persisted == completed) FinishResult.Saved(persisted)
+            else FinishResult.AlreadyFinished(persisted)
         }
     }
 
-    fun decodeSnapshot(snapshot: String): SnapshotRead = codec.decode(snapshot)
+    override fun decodeSnapshot(snapshot: String): SnapshotRead = codec.decode(snapshot)
 
     private fun GameState.toEntity() = SavedGameEntity(
         slot = 1,

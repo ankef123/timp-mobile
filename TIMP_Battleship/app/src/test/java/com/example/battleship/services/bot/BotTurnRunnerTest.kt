@@ -3,6 +3,7 @@ package com.example.battleship.services.bot
 import com.example.battleship.model.*
 import com.example.battleship.services.game.GameEngine
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -84,6 +85,41 @@ class BotTurnRunnerTest {
         runCurrent()
         advanceUntilIdle()
         assertEquals(1, shotCount)
+    }
+
+    @Test
+    fun requestDuringPendingSaveIsRunAfterCurrentWorkerCompletes() = runTest {
+        val engine = GameEngine()
+        var current = state(listOf(ship(1, listOf(Position(0, 0)))))
+        val saveFinished = CompletableDeferred<Unit>()
+        var shotCount = 0
+        val strategy = ScriptedStrategy(listOf(Position(5, 5), Position(6, 6)))
+        lateinit var worker: BotTurnWorker
+        worker = BotTurnWorker(
+            scope = this,
+            runner = BotTurnRunner(engine, { strategy }, wait = {}, delayMillis = 0),
+            currentState = { current },
+            onShot = { outcome ->
+                shotCount++
+                current = outcome.state
+                if (shotCount == 1) saveFinished.await()
+                current.phase == GamePhase.BOT_TURN
+            }
+        )
+
+        worker.start(current.gameId)
+        runCurrent()
+        assertEquals(1, shotCount)
+        assertEquals(GamePhase.PLAYER_TURN, current.phase)
+
+        current = engine.shoot(current, Position(5, 5), byPlayer = true).state
+        assertEquals(GamePhase.BOT_TURN, current.phase)
+        worker.start(current.gameId)
+        saveFinished.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(2, shotCount)
+        assertEquals(GamePhase.PLAYER_TURN, current.phase)
     }
 
     @Test

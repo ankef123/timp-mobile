@@ -16,7 +16,8 @@ data class GameResultEntity(
     val hits: Int,
     val misses: Int,
     val sunkShips: Int,
-    val durationMillis: Long
+    val durationMillis: Long,
+    val isNewRecord: Boolean = false
 )
 
 @Entity(tableName = "saved_games", indices = [Index(value = ["gameId"], unique = true)])

@@ -40,6 +40,7 @@ data class BoardUiState(val cells: List<CellUiState>) {
 }
 
 enum class GameMessage { NONE, PLAYER_MISS, PLAYER_HIT, PLAYER_SUNK, BOT_MISS, BOT_HIT, BOT_SUNK }
+enum class GameUiError { GAME_LOAD_FAILED, SAVE_FAILED, RESULT_SAVE_FAILED }
 
 data class GameUiState(
     val gameId: String? = null,
@@ -58,8 +59,8 @@ data class GameUiState(
     val isPaused: Boolean = false,
     val finishedGameId: String? = null,
     val isLoading: Boolean = false,
-    val loadError: String? = null,
-    val saveError: String? = null
+    val loadError: GameUiError? = null,
+    val saveError: GameUiError? = null
 ) {
     val canShoot: Boolean get() = phase == GamePhase.PLAYER_TURN
 }

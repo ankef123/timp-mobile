@@ -13,12 +13,30 @@ class GameSnapshotTest {
 
     @Test
     fun roundTripsPausedBotTurnAndFullBoards() {
+        val playerFleet = placement.generateFleet()
+        val enemyFleet = placement.generateFleet()
+        val playerHit = playerFleet.first().positions.first()
+        val enemyHit = enemyFleet.first().positions.first()
+        val enemyMiss = (0..9).asSequence()
+            .flatMap { row -> (0..9).asSequence().map { column -> Position(row, column) } }
+            .first { position -> enemyFleet.none { position in it.positions } }
         val state = GameState(
             gameId = "game-1",
-            playerBoard = Board(placement.generateFleet()),
-            enemyBoard = Board(placement.generateFleet()),
+            playerBoard = Board(
+                playerFleet.map { ship ->
+                    if (ship.positions.contains(playerHit)) ship.copy(hits = setOf(playerHit)) else ship
+                },
+                shots = setOf(playerHit)
+            ),
+            enemyBoard = Board(
+                enemyFleet.map { ship ->
+                    if (ship.positions.contains(enemyHit)) ship.copy(hits = setOf(enemyHit)) else ship
+                },
+                shots = setOf(enemyHit, enemyMiss)
+            ),
             difficulty = Difficulty.HARD,
             phase = GamePhase.PAUSED,
+            statistics = GameStatistics(totalShots = 2, hits = 1, misses = 1),
             activeDurationMillis = 1234,
             resumedPhase = GamePhase.BOT_TURN,
             revision = 7

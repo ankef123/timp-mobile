@@ -32,13 +32,16 @@ fun AppNavigation(
     navController: NavHostController,
     repository: GameRepository,
     placementService: com.example.battleship.services.game.ShipPlacementService,
-    gameEngine: com.example.battleship.services.game.GameEngine
+    gameEngine: com.example.battleship.services.game.GameEngine,
+    sessionStatistics: com.example.battleship.services.SessionStatisticsService
 ) {
     val scope = rememberCoroutineScope()
     val activeDraft by repository.observeSaved().collectAsStateWithLifecycle(initialValue = null)
     val results by repository.observeResults().collectAsStateWithLifecycle(initialValue = emptyList())
+    val settings by repository.observeSettings().collectAsStateWithLifecycle(initialValue = null)
     val bestScore = results.maxOfOrNull { it.score } ?: 0
     val invalidDraftMessage = stringResource(R.string.draft_invalid)
+    val saveFailureMessage = stringResource(R.string.game_save_error)
     var showReplaceDialog by remember { mutableStateOf(false) }
     var replacementConfirmed by remember { mutableStateOf(false) }
     var draftError by remember { mutableStateOf<String?>(null) }
@@ -81,23 +84,27 @@ fun AppNavigation(
             if (showReplaceDialog) {
                 AlertDialog(
                     onDismissRequest = { showReplaceDialog = false },
-                    title = { Text("Заменить сохранённую партию?") },
-                    text = { Text("Текущая незавершённая партия будет заменена только после выбора сложности.") },
+                    title = { Text(stringResource(R.string.draft_replace_title)) },
+                    text = { Text(stringResource(R.string.draft_replace_message)) },
                     confirmButton = {
                         TextButton(onClick = {
                             showReplaceDialog = false
                             replacementConfirmed = true
                             navController.navigate(Routes.DIFFICULTY) { launchSingleTop = true }
-                        }) { Text("Продолжить") }
+                        }) { Text(stringResource(R.string.draft_replace_confirm)) }
                     },
                     dismissButton = {
-                        TextButton(onClick = { showReplaceDialog = false }) { Text("Отмена") }
+                        TextButton(onClick = { showReplaceDialog = false }) {
+                            Text(stringResource(R.string.draft_replace_cancel))
+                        }
                     }
                 )
             }
         }
         composable(Routes.DIFFICULTY) {
-            DifficultyScreen(onSelected = { difficulty ->
+            val defaultDifficulty = Difficulty.entries.firstOrNull { it.name == settings?.difficulty }
+                ?: Difficulty.NORMAL
+            DifficultyScreen(defaultDifficulty = defaultDifficulty, onSelected = { difficulty ->
                 scope.launch {
                     if (activeDraft != null && !replacementConfirmed) {
                         showReplaceDialog = true
@@ -120,8 +127,8 @@ fun AppNavigation(
                             popUpTo(Routes.MAIN) { saveState = true }
                             launchSingleTop = true
                         }
-                    } catch (error: android.database.SQLException) {
-                        draftError = error.message ?: "Не удалось создать партию"
+                    } catch (_: android.database.SQLException) {
+                        draftError = saveFailureMessage
                     }
                 }
             })
@@ -146,7 +153,11 @@ fun AppNavigation(
                         }
                     }
                 },
-                onBack = { navController.popBackStack() }
+                onBack = {
+                    scope.launch {
+                        if (vm.saveBeforeLeaving()) navController.popBackStack()
+                    }
+                }
             )
         }
         composable(
@@ -156,13 +167,13 @@ fun AppNavigation(
             val gameId = entry.arguments?.getString("gameId").orEmpty()
             val vm: GameViewModel = viewModel(
                 viewModelStoreOwner = entry,
-                factory = GameViewModel.Factory(gameId, repository, gameEngine)
+                factory = GameViewModel.Factory(gameId, repository, gameEngine, sessionStatistics)
             )
             GameScreen(
                 viewModel = vm,
                 onPause = {
                     vm.pause()
-                    navController.navigate("pause/$gameId")
+                    navController.navigate("pause/$gameId") { launchSingleTop = true }
                 },
                 onFinished = { id ->
                     navController.navigate("result/$id") {
@@ -182,14 +193,23 @@ fun AppNavigation(
             }
             val vm: GameViewModel = viewModel(
                 viewModelStoreOwner = gameEntry,
-                factory = GameViewModel.Factory(gameId, repository, gameEngine)
+                factory = GameViewModel.Factory(gameId, repository, gameEngine, sessionStatistics)
             )
             PauseDialog(
+                saveError = vm.uiState.collectAsStateWithLifecycle().value.saveError != null,
                 onResume = { vm.resume(); navController.popBackStack() },
-                onRestart = { vm.restart(); navController.popBackStack() },
-                onSaveExit = {
-                    vm.saveAndExit {
-                        navController.popBackStack(Routes.MAIN, false)
+                onRestart = {
+                    vm.restart { newGameId ->
+                        navController.navigate("game/$newGameId") {
+                            popUpTo("game/$gameId") { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                },
+                onSaveExit = { onComplete ->
+                    vm.saveAndExit { saved ->
+                        onComplete(saved)
+                        if (saved) navController.popBackStack(Routes.MAIN, false)
                     }
                 },
                 onCancel = { vm.resume(); navController.popBackStack() }
@@ -202,7 +222,7 @@ fun AppNavigation(
             val gameId = entry.arguments?.getString("gameId").orEmpty()
             val vm: ResultViewModel = viewModel(
                 viewModelStoreOwner = entry,
-                factory = ResultViewModel.Factory(repository)
+                factory = ResultViewModel.Factory(repository, sessionStatistics)
             )
             ResultScreen(
                 gameId = gameId,

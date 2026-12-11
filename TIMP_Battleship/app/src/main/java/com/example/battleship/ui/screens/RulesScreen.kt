@@ -9,9 +9,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.battleship.R
+import android.graphics.Paint
 
 @Composable
 fun RulesScreen(onBack: () -> Unit) {
@@ -23,13 +30,68 @@ fun RulesScreen(onBack: () -> Unit) {
             Text(stringResource(R.string.rules_scoring))
             Text(stringResource(R.string.rules_first_turn))
             Text(stringResource(R.string.rules_strategies))
-            Canvas(Modifier.fillMaxWidth().height(120.dp)) {
-                for (i in 0..5) {
+            val labels = listOf(
+                stringResource(R.string.rules_ship),
+                stringResource(R.string.rules_miss),
+                stringResource(R.string.rules_hit),
+                stringResource(R.string.rules_sunk)
+            )
+            val legendDescription = stringResource(R.string.rules_legend_description)
+            val labelColor = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
+            Canvas(
+                Modifier.fillMaxWidth().height(116.dp).semantics {
+                    contentDescription = legendDescription
+                }
+            ) {
+                val cellSize = 42.dp.toPx()
+                val cellTop = 8.dp.toPx()
+                val labelBaseline = size.height - 8.dp.toPx()
+                labels.forEachIndexed { index, label ->
+                    val centerX = size.width * (index + 0.5f) / labels.size
                     drawRect(
-                        color = if (i == 1) Color(0xFFEF4444) else if (i == 3) Color(0xFFBAE6FD) else Color(0xFF94A3B8),
-                        topLeft = Offset(i * size.width / 6, 20f),
-                        size = androidx.compose.ui.geometry.Size(size.width / 7, size.width / 7)
+                        color = when (index) {
+                            1 -> Color(0xFFBAE6FD)
+                            2 -> Color(0xFFEF4444)
+                            3 -> Color(0xFF7F1D1D)
+                            else -> Color(0xFF94A3B8)
+                        },
+                        topLeft = Offset(centerX - cellSize / 2f, cellTop),
+                        size = androidx.compose.ui.geometry.Size(cellSize, cellSize)
                     )
+                    when (index) {
+                        0 -> {
+                            drawLine(
+                                Color(0xFF334155),
+                                Offset(centerX - 10.dp.toPx(), cellTop + cellSize / 2),
+                                Offset(centerX + 10.dp.toPx(), cellTop + cellSize / 2),
+                                3.dp.toPx()
+                            )
+                            drawLine(
+                                Color(0xFF334155),
+                                Offset(centerX - 6.dp.toPx(), cellTop + cellSize / 2 - 5.dp.toPx()),
+                                Offset(centerX + 6.dp.toPx(), cellTop + cellSize / 2 - 5.dp.toPx()),
+                                3.dp.toPx()
+                            )
+                        }
+                        1 -> drawCircle(
+                            Color(0xFF0369A1),
+                            radius = 4.dp.toPx(),
+                            center = Offset(centerX, cellTop + cellSize / 2)
+                        )
+                        else -> {
+                            val inset = 11.dp.toPx()
+                            drawLine(Color.White, Offset(centerX - inset, cellTop + inset), Offset(centerX + inset, cellTop + cellSize - inset), 3.dp.toPx())
+                            drawLine(Color.White, Offset(centerX + inset, cellTop + inset), Offset(centerX - inset, cellTop + cellSize - inset), 3.dp.toPx())
+                        }
+                    }
+                    drawIntoCanvas { canvas ->
+                        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            color = labelColor
+                            textAlign = Paint.Align.CENTER
+                            textSize = 12.sp.toPx()
+                        }
+                        canvas.nativeCanvas.drawText(label, centerX, labelBaseline, paint)
+                    }
                 }
             }
             Text(stringResource(R.string.rules_legend))

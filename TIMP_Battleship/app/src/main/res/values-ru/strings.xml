@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Морской бой</string>
+    <string name="app_subtitle">Игра против компьютера</string>
     <string name="game_unavailable">Партия недоступна</string>
     <string name="game_title">Морской бой</string>
     <string name="game_continue">Продолжить</string>
     <string name="game_pause">Пауза</string>
-    <string name="game_score">Счёт: %1$d</string>
-    <string name="game_time">Время: %1$02d:%2$02d</string>
+    <string name="game_score">Счёт: %1$s</string>
+    <string name="game_time">Время: %1$s</string>
     <string name="game_player_turn">ВАШ ХОД</string>
     <string name="game_bot_turn">ХОД КОМПЬЮТЕРА</string>
     <string name="game_paused">ПАУЗА</string>
@@ -27,6 +28,7 @@
     <string name="settings_system">Система</string>
     <string name="settings_scheduled">Расписание</string>
     <string name="settings_schedule">Расписание темы</string>
+    <string name="settings_equal_times_error">Время светлой и тёмной тем должно различаться.</string>
     <string name="settings_light_time">Светлая тема: %1$s</string>
     <string name="settings_dark_time">Тёмная тема: %1$s</string>
     <string name="settings_pick_light_time">Время светлой темы</string>
@@ -50,7 +52,7 @@
     <string name="nav_home">Главная</string>
     <string name="nav_statistics">Статистика</string>
     <string name="nav_settings">Настройки</string>
-    <string name="home_best">Лучший результат: %1$d</string>
+    <string name="home_best">Лучший результат: %1$s</string>
     <string name="home_new_game">Новая игра</string>
     <string name="home_continue">Продолжить игру</string>
     <string name="home_placement">Расстановка</string>
@@ -69,22 +71,22 @@
     <string name="result_victory">Победа!</string>
     <string name="result_defeat">Поражение</string>
     <string name="result_record">Новый рекорд!</string>
-    <string name="result_score">Счёт: %1$d</string>
+    <string name="result_score">Счёт: %1$s</string>
     <string name="result_difficulty">Сложность: %1$s</string>
-    <string name="result_shots">Выстрелы: %1$d • Попадания: %2$d • Промахи: %3$d</string>
-    <string name="result_accuracy">Точность: %1$.1f%% • Потоплено: %2$d</string>
-    <string name="result_time">Время: %1$02d:%2$02d</string>
-    <string name="result_best">Лучший результат сложности: %1$d</string>
+    <string name="result_shots">Выстрелы: %1$s • Попадания: %2$s • Промахи: %3$s</string>
+    <string name="result_accuracy">Точность: %1$s • Потоплено: %2$s</string>
+    <string name="result_time">Время: %1$s</string>
+    <string name="result_best">Лучший результат сложности: %1$s</string>
     <string name="result_play_again">Играть ещё</string>
     <string name="result_menu">Главное меню</string>
     <string name="stats_title">Статистика</string>
     <string name="stats_all">Все</string>
     <string name="stats_all_summary">Сводка по всем партиям</string>
     <string name="stats_difficulty_summary">Сводка по сложности %1$s</string>
-    <string name="stats_games">Партий: %1$d • Побед: %2$d • Поражений: %3$d</string>
-    <string name="stats_win_rate">Процент побед: %1$d%%</string>
-    <string name="stats_average_accuracy">Средняя точность: %1$.1f%%</string>
-    <string name="stats_best_time">Лучший: %1$d • Время: %2$d мин</string>
+    <string name="stats_games">Партий: %1$s • Побед: %2$s • Поражений: %3$s</string>
+    <string name="stats_win_rate">Процент побед: %1$s</string>
+    <string name="stats_average_accuracy">Средняя точность: %1$s</string>
+    <string name="stats_best_time">Лучший: %1$s • Время: %2$s мин</string>
     <string name="stats_empty">Завершённых партий пока нет.</string>
     <string name="stats_win">Победа</string>
     <string name="stats_loss">Поражение</string>
@@ -98,13 +100,32 @@
     <string name="difficulty_easy_description">Лёгкая — случайные выстрелы</string>
     <string name="difficulty_normal_description">Средняя — Hunt and Target</string>
     <string name="difficulty_hard_description">Сложная — анализ направления и сетки</string>
+    <string name="difficulty_continue">Продолжить</string>
     <string name="rules_title">Правила игры</string>
     <string name="rules_fleet">Флот: один 4-палубный, два 3-палубных, три 2-палубных и четыре однопалубных корабля.</string>
     <string name="rules_placement">Корабли размещаются по горизонтали или вертикали. Соприкосновение сторонами и углами запрещено.</string>
     <string name="rules_scoring">Попадание даёт +10 очков и сохраняет ход. Потопление даёт ещё +30. Промах отнимает 2 очка. Победа даёт +100.</string>
     <string name="rules_first_turn">Первым стреляет игрок.</string>
     <string name="rules_strategies">Лёгкая стратегия стреляет случайно. Средняя использует Hunt and Target. Сложная учитывает направление и сетку.</string>
-    <string name="rules_legend">Обозначения: ■ корабль • промах • попадание × потопление</string>
+    <string name="rules_legend">Обозначения клеток</string>
+    <string name="rules_ship">Корабль</string>
+    <string name="rules_miss">Промах</string>
+    <string name="rules_hit">Попадание</string>
+    <string name="rules_sunk">Потоплен</string>
+    <string name="rules_legend_description">Иллюстрация корабля, промаха, попадания и потопленного корабля на поле.</string>
+    <string name="board_unknown">Неизвестно</string>
+    <string name="board_empty">Пусто</string>
+    <string name="board_ship">Корабль</string>
+    <string name="board_miss">Промах</string>
+    <string name="board_hit">Попадание</string>
+    <string name="board_sunk">Потоплен</string>
+    <string name="board_available">Можно выстрелить</string>
+    <string name="board_unavailable">Недоступно</string>
+    <string name="board_cell_description">%1$s, %2$s</string>
+    <string-array name="board_columns">
+        <item>А</item><item>Б</item><item>В</item><item>Г</item><item>Д</item>
+        <item>Е</item><item>Ж</item><item>З</item><item>И</item><item>К</item>
+    </string-array>
     <string name="game_load_error">Сохранённая партия не найдена или повреждена.</string>
     <string name="placement_load_error">Состояние расстановки не найдено или повреждено.</string>
     <string name="placement_invalid_size">Недопустимый размер корабля.</string>
@@ -114,6 +135,14 @@
     <string name="placement_touching">Корабли не должны соприкасаться.</string>
     <string name="placement_save_error">Не удалось сохранить расстановку.</string>
     <string name="result_not_found">Результат партии не найден.</string>
+    <string name="result_load_error">Не удалось загрузить результат партии.</string>
+    <string name="result_retry">Повторить</string>
+    <string name="result_all_time_best">Рекорд за всё время: %1$s</string>
+    <string name="result_session_best">Рекорд текущей сессии: %1$s</string>
+    <string name="draft_replace_title">Заменить сохранённую партию?</string>
+    <string name="draft_replace_message">Незавершённая партия будет заменена после выбора сложности.</string>
+    <string name="draft_replace_confirm">Продолжить</string>
+    <string name="draft_replace_cancel">Отмена</string>
     <string name="draft_invalid">Сохранённая партия повреждена или создана другой версией. Удалите её или начните новую.</string>
     <string name="game_save_error">Не удалось сохранить партию.</string>
     <string name="result_save_error">Не удалось сохранить результат партии.</string>

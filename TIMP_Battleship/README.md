@@ -8,19 +8,20 @@
 - ручная и случайная расстановка;
 - три стратегии бота;
 - очки, таймер, пауза и перезапуск;
-- Room-хранение истории и черновика;
+- Room-хранение истории и восстанавливаемого черновика с проверкой сессии и ревизии;
+- безопасное сохранение результата, запись рекордов и статистика текущего запуска;
 - DataStore для тем, языка и эффектов;
 - светлая, тёмная темы и расписание переключения;
-- русская и английская локализация интерфейса;
+- русская и английская локализация, локальный формат дат и статистики;
 - Navigation Compose и Material 3.
 
 ## Запуск
 
 ```bash
 cd TIMP_Battleship
-./gradlew testDebugUnitTest assembleDebug lintDebug
+./gradlew clean assembleDebug testDebugUnitTest lintDebug
 # Требует подключённое устройство или эмулятор:
-./gradlew connectedDebugAndroidTest
+ANDROID_SERIAL=emulator-5554 ./gradlew connectedDebugAndroidTest
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
@@ -38,9 +39,14 @@ Kotlin, Jetpack Compose, Material 3, MVVM, Coroutines, StateFlow, Navigation Com
 - `navigation/` — NavHost;
 - `docs/` — документация для защиты.
 
-## Тестирование
+## Проверка UI через ADB
 
 ```bash
-./gradlew testDebugUnitTest
-./gradlew lintDebug
+python3 tools/adb_play_game.py --serial emulator-5554
 ```
+
+Helper устанавливает собранный debug APK, выбирает случайную расстановку и запускает обычную партию через UI, завершая её реальными выстрелами. Запускайте его только если можно создать новую партию; для уже открытой игры используйте `--resume-current-game`.
+
+## Скриншоты
+
+Реальные снимки интерфейса с эмулятора находятся в [`docs/screenshots/`](docs/screenshots/): главное меню в светлой и тёмной темах, настройки, правила на русском и английском, ручная расстановка, игровое поле в портретной и альбомной ориентации, статистика и экран результата. Итоги проверок и сведения об эмуляторе приведены в [`docs/testing.md`](docs/testing.md).

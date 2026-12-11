@@ -8,15 +8,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.battleship.R
 import com.example.battleship.viewmodel.StatisticsViewModel
 import com.example.battleship.ui.components.AppBottomBar
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.example.battleship.ui.LocaleFormatting
 
 @Composable
 fun StatisticsScreen(
@@ -29,6 +28,7 @@ fun StatisticsScreen(
     val results by viewModel.results.collectAsStateWithLifecycle()
     val summary by viewModel.summary.collectAsStateWithLifecycle()
     val selectedFilter by viewModel.selectedFilter.collectAsStateWithLifecycle()
+    val locale = LocaleFormatting.applicationLocale(LocalContext.current)
     Scaffold(bottomBar = { AppBottomBar("statistics", onHome, onStatistics = {}, onSettings) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.stats_title), style = MaterialTheme.typography.headlineMedium)
@@ -58,17 +58,26 @@ fun StatisticsScreen(
                     filterLabel
                 )
             )
-            Text(stringResource(R.string.stats_games, summary.games, summary.victories, summary.losses))
-            Text(stringResource(R.string.stats_win_rate, summary.winRate))
-            Text(stringResource(R.string.stats_average_accuracy, summary.averageAccuracy))
-            Text(stringResource(R.string.stats_best_time, summary.bestScore, summary.totalDurationMillis / 60000))
+            Text(stringResource(
+                R.string.stats_games,
+                LocaleFormatting.number(summary.games, locale),
+                LocaleFormatting.number(summary.victories, locale),
+                LocaleFormatting.number(summary.losses, locale)
+            ))
+            Text(stringResource(R.string.stats_win_rate, LocaleFormatting.percent(summary.winRate / 100.0, locale)))
+            Text(stringResource(R.string.stats_average_accuracy, LocaleFormatting.percent(summary.averageAccuracy / 100.0, locale)))
+            Text(stringResource(
+                R.string.stats_best_time,
+                LocaleFormatting.number(summary.bestScore, locale),
+                LocaleFormatting.number(summary.totalDurationMillis / 60000, locale)
+            ))
             if (results.isEmpty()) Text(stringResource(R.string.stats_empty))
             LazyColumn(Modifier.weight(1f)) {
                 items(results) { result ->
                     ElevatedCard(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { onResult(result.gameId) }) {
                         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column {
-                                Text(SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(result.finishedAt)))
+                                Text(LocaleFormatting.dateTime(result.finishedAt, locale))
                                 val difficulty = stringResource(when (result.difficulty) {
                                     "EASY" -> R.string.settings_easy
                                     "HARD" -> R.string.settings_hard
@@ -76,7 +85,7 @@ fun StatisticsScreen(
                                 })
                                 Text("$difficulty • ${stringResource(if (result.isVictory) R.string.stats_win else R.string.stats_loss)}")
                             }
-                            Text("${result.score}", style = MaterialTheme.typography.titleLarge)
+                            Text(LocaleFormatting.number(result.score, locale), style = MaterialTheme.typography.titleLarge)
                         }
                     }
                 }
