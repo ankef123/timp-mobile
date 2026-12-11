@@ -19,14 +19,16 @@ data class GameResultEntity(
     val durationMillis: Long
 )
 
-@Entity(tableName = "saved_games")
+@Entity(tableName = "saved_games", indices = [Index(value = ["gameId"], unique = true)])
 data class SavedGameEntity(
-    @PrimaryKey val gameId: String,
+    @PrimaryKey val slot: Int = 1,
+    val gameId: String,
     val phase: String,
     val difficulty: String,
     val snapshotJson: String,
     val updatedAt: Long,
-    val formatVersion: Int = 1
+    val formatVersion: Int = 2,
+    val revision: Long = 0L
 )
 
 @Entity(tableName = "game_settings")

@@ -4,8 +4,11 @@
 - `services/game/GameEngine.kt` проверяет выстрел, попадание, потопление и окончание партии.
 - `services/game/ShipPlacementService.kt` проверяет и генерирует флот.
 - `services/bot/` реализует Strategy для Easy, Normal и Hard.
-- `GameViewModel` хранит StateFlow и вызывает движок.
+- `BotTurnRunner` управляет последовательными ходами бота, повторными выстрелами и отменой устаревшей сессии.
+- `GameViewModel` скрывает полный `GameState` и предоставляет UI только состояния клеток, безопасные для отображения.
 - `AppNavigation.kt` содержит многоуровневую навигацию и pause dialog.
-- `BattleshipDatabase.kt` содержит Room со схемой из трёх таблиц.
-- `AppPreferences.kt` содержит DataStore.
+- `BattleshipDatabase.kt` содержит Room со схемой из трёх таблиц и миграцией 1→2.
+- `GameRepository` кодирует/валидирует снимки, сериализует записи и атомарно завершает партию.
+- `AppPreferences.kt` содержит DataStore-настройки темы, языка и эффектов; игровые настройки находятся в Room.
 - Compose обновляется через collectAsStateWithLifecycle и StateFlow.
+- `testDebugUnitTest` проверяет правила, ботов, таймер, снимки, статистику и безопасное представление поля. Android-тесты репозитория проверяют операции Room; запуск instrumentation-тестов требует эмулятора или устройства.

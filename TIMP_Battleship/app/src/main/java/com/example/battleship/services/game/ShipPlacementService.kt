@@ -8,12 +8,44 @@ import kotlin.random.Random
 class ShipPlacementService(private val random: Random = Random.Default) {
     val fleetSizes = listOf(4, 3, 3, 2, 2, 2, 1, 1, 1, 1)
 
+    fun isValidPartialFleet(ships: List<Ship>, allowHits: Boolean = false): Boolean {
+        if (ships.map { it.id }.toSet().size != ships.size) return false
+        if (ships.any { ship ->
+                ship.id < 0 ||
+                    ship.size !in 1..4 ||
+                    ship.positions.size != ship.size ||
+                    ship.positions.any { it.row !in 0..9 || it.column !in 0..9 } ||
+                    (!allowHits && ship.hits.isNotEmpty()) ||
+                    !ship.positions.containsAll(ship.hits) ||
+                    !isStraightContiguous(ship.positions)
+            }) return false
+        if (fleetSizes.distinct().any { size -> ships.count { it.size == size } > countForSize(size) }) return false
+        return ships.none { first ->
+            ships.any { second ->
+                first.id != second.id && first.positions.any { p ->
+                    second.positions.any { s ->
+                        kotlin.math.abs(p.row - s.row) <= 1 &&
+                            kotlin.math.abs(p.column - s.column) <= 1
+                    }
+                }
+            }
+        }
+    }
+
+    fun isValidFleet(ships: List<Ship>, allowHits: Boolean = true): Boolean =
+        ships.size == 10 &&
+            ships.sumOf { it.positions.size } == 20 &&
+            ships.map { it.size }.sorted() == fleetSizes.sorted() &&
+            isValidPartialFleet(ships, allowHits)
+
     fun validatePlacement(
         ships: List<Ship>,
         size: Int,
         position: Position,
         orientation: ShipOrientation
     ): String? {
+        if (size !in 1..4 || countForSize(size) == 0) return "Недопустимый размер корабля"
+        if (!isValidPartialFleet(ships)) return "Текущее расположение флота некорректно"
         if (ships.count { it.size == size } >= countForSize(size)) {
             return "Корабль такого размера уже размещён"
         }
@@ -34,17 +66,7 @@ class ShipPlacementService(private val random: Random = Random.Default) {
     fun removeShip(ships: List<Ship>, position: Position): List<Ship> =
         ships.filter { position !in it.positions }
 
-    fun isComplete(ships: List<Ship>): Boolean =
-        ships.size == 10 &&
-            ships.map { it.size }.sorted() == fleetSizes.sorted() &&
-            ships.all { it.positions.size == it.size } &&
-            ships.none { first ->
-                ships.filter { it.id != first.id }.any { second ->
-                    first.positions.any { p -> second.positions.any { s ->
-                        kotlin.math.abs(p.row - s.row) <= 1 && kotlin.math.abs(p.column - s.column) <= 1
-                    } }
-                }
-            }
+    fun isComplete(ships: List<Ship>): Boolean = isValidFleet(ships, allowHits = false)
 
     fun generateFleet(maxAttempts: Int = 200): List<Ship> {
         repeat(maxAttempts) {
@@ -72,7 +94,9 @@ class ShipPlacementService(private val random: Random = Random.Default) {
             }
             if (ok && isComplete(ships)) return ships
         }
-        return generateFleetBacktracking()
+        return generateFleetBacktracking().also {
+            check(isComplete(it)) { "Unable to generate a valid fleet" }
+        }
     }
 
     private fun generateFleetBacktracking(): List<Ship> {
@@ -106,6 +130,7 @@ class ShipPlacementService(private val random: Random = Random.Default) {
     }
 
     fun positionsFor(position: Position, size: Int, orientation: ShipOrientation): List<Position>? {
+        if (size !in 1..4) return null
         val positions = (0 until size).map { offset ->
             if (orientation == ShipOrientation.HORIZONTAL) Position(position.row, position.column + offset)
             else Position(position.row + offset, position.column)
@@ -114,4 +139,14 @@ class ShipPlacementService(private val random: Random = Random.Default) {
     }
 
     fun countForSize(size: Int): Int = when (size) { 4 -> 1; 3 -> 2; 2 -> 3; 1 -> 4; else -> 0 }
+
+    private fun isStraightContiguous(positions: Set<Position>): Boolean {
+        if (positions.isEmpty()) return false
+        if (positions.size == 1) return true
+        val sameRow = positions.map { it.row }.distinct().size == 1
+        val sameColumn = positions.map { it.column }.distinct().size == 1
+        if (!sameRow && !sameColumn) return false
+        val coordinates = if (sameRow) positions.map { it.column } else positions.map { it.row }
+        return coordinates.max() - coordinates.min() + 1 == positions.size
+    }
 }

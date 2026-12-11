@@ -3,15 +3,27 @@ package com.example.battleship.ui.screens
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.battleship.data.entity.SavedGameEntity
+import com.example.battleship.R
+import com.example.battleship.ui.components.AppBottomBar
+import java.text.DateFormat
+import java.util.Date
 
 @Composable
 fun MainScreen(
     saved: SavedGameEntity?,
+    bestScore: Int,
+    error: String?,
+    onDismissError: () -> Unit,
     onNewGame: () -> Unit,
     onContinue: () -> Unit,
     onRules: () -> Unit,
@@ -19,13 +31,7 @@ fun MainScreen(
     onSettings: () -> Unit
 ) {
     Scaffold(
-        bottomBar = {
-            NavigationBar {
-                NavigationBarItem(selected = false, onClick = onRules, icon = { Text("?", style = MaterialTheme.typography.titleMedium) }, label = { Text("Правила") })
-                NavigationBarItem(selected = false, onClick = onStats, icon = { Text("▥", style = MaterialTheme.typography.titleMedium) }, label = { Text("Статистика") })
-                NavigationBarItem(selected = false, onClick = onSettings, icon = { Text("⚙", style = MaterialTheme.typography.titleMedium) }, label = { Text("Настройки") })
-            }
-        }
+        bottomBar = { AppBottomBar("home", onHome = {}, onStatistics = onStats, onSettings = onSettings) }
     ) { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
@@ -34,22 +40,31 @@ fun MainScreen(
         ) {
             Spacer(Modifier.height(24.dp))
             Text("⚓", style = MaterialTheme.typography.displayLarge)
-            Text("Морской бой", style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.game_title), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
             Text("Battleship", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.home_best, bestScore), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.weight(1f))
-            Button(onClick = onNewGame, modifier = Modifier.fillMaxWidth()) { Text("Новая игра") }
+            Button(onClick = onNewGame, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.home_new_game)) }
             OutlinedButton(onClick = onContinue, enabled = saved != null, modifier = Modifier.fillMaxWidth()) {
-                Text("Продолжить игру")
+                Text(stringResource(R.string.home_continue))
             }
             saved?.let {
-                Text("${it.difficulty} • ${java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.getDefault()).format(it.updatedAt)}",
-                    style = MaterialTheme.typography.bodySmall)
+                val stage = stringResource(if (it.phase == "PLACEMENT") R.string.home_placement else R.string.home_game)
+                Text("$stage • ${DateFormat.getDateTimeInstance().format(Date(it.updatedAt))}", style = MaterialTheme.typography.bodySmall)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onRules, modifier = Modifier.weight(1f)) { Text("Правила") }
-                OutlinedButton(onClick = onStats, modifier = Modifier.weight(1f)) { Text("Статистика") }
+                OutlinedButton(onClick = onRules, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.home_rules)) }
+                OutlinedButton(onClick = onStats, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.nav_statistics)) }
             }
-            OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) { Text("Настройки") }
+            OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.nav_settings)) }
+            if (error != null) {
+                AlertDialog(
+                    onDismissRequest = onDismissError,
+                    title = { Text(stringResource(R.string.home_error_title)) },
+                    text = { Text(error) },
+                    confirmButton = { TextButton(onClick = onDismissError) { Text(stringResource(R.string.common_ok)) } }
+                )
+            }
         }
     }
 }

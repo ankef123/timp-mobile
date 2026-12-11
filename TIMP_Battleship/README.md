@@ -10,15 +10,17 @@
 - очки, таймер, пауза и перезапуск;
 - Room-хранение истории и черновика;
 - DataStore для тем, языка и эффектов;
-- светлая, тёмная и расписная темы;
-- русская и английская локализация;
+- светлая, тёмная темы и расписание переключения;
+- русская и английская локализация интерфейса;
 - Navigation Compose и Material 3.
 
 ## Запуск
 
 ```bash
-cd ~/AndroidStudioProjects/timp-battleship
-./gradlew assembleDebug
+cd TIMP_Battleship
+./gradlew testDebugUnitTest assembleDebug lintDebug
+# Требует подключённое устройство или эмулятор:
+./gradlew connectedDebugAndroidTest
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 

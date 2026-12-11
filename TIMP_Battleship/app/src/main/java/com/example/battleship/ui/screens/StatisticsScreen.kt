@@ -8,50 +8,80 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.battleship.R
 import com.example.battleship.viewmodel.StatisticsViewModel
+import com.example.battleship.ui.components.AppBottomBar
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 @Composable
-fun StatisticsScreen(viewModel: StatisticsViewModel, onBack: () -> Unit, onResult: (String) -> Unit) {
+fun StatisticsScreen(
+    viewModel: StatisticsViewModel,
+    onBack: () -> Unit,
+    onResult: (String) -> Unit,
+    onHome: () -> Unit,
+    onSettings: () -> Unit
+) {
     val results by viewModel.results.collectAsStateWithLifecycle()
-    val victories = results.count { it.isVictory }
-    val average = results.map { if (it.totalShots == 0) 0f else it.hits * 100f / it.totalShots }.average().toFloat()
-    val totalTime = results.sumOf { it.durationMillis }
-    Scaffold { padding ->
+    val summary by viewModel.summary.collectAsStateWithLifecycle()
+    val selectedFilter by viewModel.selectedFilter.collectAsStateWithLifecycle()
+    Scaffold(bottomBar = { AppBottomBar("statistics", onHome, onStatistics = {}, onSettings) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Статистика", style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.stats_title), style = MaterialTheme.typography.headlineMedium)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Все", "EASY", "NORMAL", "HARD").forEach {
+                listOf(
+                    R.string.stats_all to null,
+                    R.string.settings_easy to "EASY",
+                    R.string.settings_normal to "NORMAL",
+                    R.string.settings_hard to "HARD"
+                ).forEach { (label, value) ->
                     FilterChip(
-                        selected = false,
-                        onClick = { viewModel.setFilter(if (it == "Все") null else it) },
-                        label = { Text(it) }
+                        selected = selectedFilter == value,
+                        onClick = { viewModel.setFilter(value) },
+                        label = { Text(stringResource(label)) }
                     )
                 }
             }
-            Text("Партий: ${results.size} • Побед: $victories • Поражений: ${results.size - victories}")
-            Text("Процент побед: ${if (results.isEmpty()) 0 else victories * 100 / results.size}%")
-            Text("Средняя точность: ${"%.1f".format(average)}%")
-            Text("Лучший: ${results.maxOfOrNull { it.score } ?: 0} • Время: ${totalTime / 60000} мин")
-            if (results.isEmpty()) Text("Завершённых партий пока нет.")
+            val filterLabel = stringResource(when (selectedFilter) {
+                "EASY" -> R.string.settings_easy
+                "NORMAL" -> R.string.settings_normal
+                "HARD" -> R.string.settings_hard
+                else -> R.string.stats_all
+            })
+            Text(
+                stringResource(
+                    if (selectedFilter == null) R.string.stats_all_summary else R.string.stats_difficulty_summary,
+                    filterLabel
+                )
+            )
+            Text(stringResource(R.string.stats_games, summary.games, summary.victories, summary.losses))
+            Text(stringResource(R.string.stats_win_rate, summary.winRate))
+            Text(stringResource(R.string.stats_average_accuracy, summary.averageAccuracy))
+            Text(stringResource(R.string.stats_best_time, summary.bestScore, summary.totalDurationMillis / 60000))
+            if (results.isEmpty()) Text(stringResource(R.string.stats_empty))
             LazyColumn(Modifier.weight(1f)) {
                 items(results) { result ->
                     ElevatedCard(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { onResult(result.gameId) }) {
                         Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column {
                                 Text(SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(result.finishedAt)))
-                                Text("${result.difficulty} • ${if (result.isVictory) "Победа" else "Поражение"}")
+                                val difficulty = stringResource(when (result.difficulty) {
+                                    "EASY" -> R.string.settings_easy
+                                    "HARD" -> R.string.settings_hard
+                                    else -> R.string.settings_normal
+                                })
+                                Text("$difficulty • ${stringResource(if (result.isVictory) R.string.stats_win else R.string.stats_loss)}")
                             }
                             Text("${result.score}", style = MaterialTheme.typography.titleLarge)
                         }
                     }
                 }
             }
-            TextButton(onClick = onBack) { Text("Назад") }
+            TextButton(onClick = onBack) { Text(stringResource(R.string.common_back)) }
         }
     }
 }

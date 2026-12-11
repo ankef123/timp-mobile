@@ -27,4 +27,17 @@ class ShipPlacementServiceTest {
         val ship = service.place(emptyList(), 1, Position(5, 5), ShipOrientation.HORIZONTAL)!!
         assertNotNull(service.validatePlacement(listOf(ship), 1, Position(6, 6), ShipOrientation.HORIZONTAL))
     }
+
+    @Test
+    fun rejectsNonContiguousAndDiagonalFleetCells() {
+        val nonContiguous = com.example.battleship.model.Ship(
+            0, 2, setOf(Position(0, 0), Position(0, 2))
+        )
+        assertFalse(service.isValidPartialFleet(listOf(nonContiguous)))
+        val diagonalTouching = listOf(
+            com.example.battleship.model.Ship(0, 1, setOf(Position(0, 0))),
+            com.example.battleship.model.Ship(1, 1, setOf(Position(1, 1)))
+        )
+        assertFalse(service.isValidPartialFleet(diagonalTouching))
+    }
 }

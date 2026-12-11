@@ -3,14 +3,38 @@ package com.example.battleship.services.game
 import com.example.battleship.model.*
 
 class GameEngine(private val placement: ShipPlacementService = ShipPlacementService()) {
+    fun createPlacementGame(gameId: String, difficulty: Difficulty): GameState =
+        GameState(
+            gameId = gameId,
+            playerBoard = Board(),
+            enemyBoard = Board(),
+            difficulty = difficulty,
+            phase = GamePhase.PLACEMENT
+        )
+
     fun createGame(gameId: String, difficulty: Difficulty, playerShips: List<Ship>): GameState {
         require(placement.isComplete(playerShips))
+        val enemyShips = placement.generateFleet()
+        check(placement.isComplete(enemyShips)) { "Fleet generator returned an invalid fleet" }
         return GameState(
             gameId = gameId,
             playerBoard = Board(playerShips),
-            enemyBoard = Board(placement.generateFleet()),
+            enemyBoard = Board(enemyShips),
             difficulty = difficulty,
             phase = GamePhase.PLAYER_TURN
+        )
+    }
+
+    fun startBattle(placementState: GameState, playerShips: List<Ship>): GameState {
+        require(placementState.phase == GamePhase.PLACEMENT)
+        require(placement.isComplete(playerShips))
+        val enemyShips = placement.generateFleet()
+        check(placement.isComplete(enemyShips)) { "Fleet generator returned an invalid fleet" }
+        return placementState.copy(
+            playerBoard = Board(playerShips),
+            enemyBoard = Board(enemyShips),
+            phase = GamePhase.PLAYER_TURN,
+            revision = placementState.revision + 1
         )
     }
 
@@ -49,12 +73,12 @@ class GameEngine(private val placement: ShipPlacementService = ShipPlacementServ
                 misses = stats.misses + if (result == ShotResult.MISS) 1 else 0,
                 sunkShips = stats.sunkShips + if (result == ShotResult.SUNK) 1 else 0
             )
-            if (ships.all { it.isSunk }) {
+            if (ships.isNotEmpty() && ships.all { it.isSunk }) {
                 outcome = GameOutcome.VICTORY
                 nextPhase = GamePhase.FINISHED
             }
         }
-        if (!byPlayer && ships.all { it.isSunk }) {
+        if (!byPlayer && ships.isNotEmpty() && ships.all { it.isSunk }) {
             outcome = GameOutcome.DEFEAT
             nextPhase = GamePhase.FINISHED
         }

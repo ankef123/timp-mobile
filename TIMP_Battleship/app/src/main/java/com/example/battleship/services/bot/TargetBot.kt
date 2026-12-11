@@ -6,13 +6,15 @@ import kotlin.random.Random
 
 open class TargetBot(private val random: Random = Random.Default) : BotStrategy {
     override fun chooseShot(knowledge: BotKnowledge): Position? {
-        if (knowledge.hits.isNotEmpty()) {
-            val target = knowledge.hits
+        val available = knowledge.unknownCells - knowledge.knownEmpty
+        val unsunkHits = knowledge.hits - knowledge.sunkShips
+        if (unsunkHits.isNotEmpty()) {
+            val target = unsunkHits
                 .flatMap { it.neighbors() }
-                .filter { it in knowledge.unknownCells }
+                .filter { it in available }
                 .distinct()
             if (target.isNotEmpty()) return target.random(random)
         }
-        return knowledge.unknownCells.toList().randomOrNull(random)
+        return available.toList().randomOrNull(random)
     }
 }

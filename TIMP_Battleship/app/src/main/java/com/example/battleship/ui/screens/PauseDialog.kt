@@ -3,8 +3,11 @@ package com.example.battleship.ui.screens
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.example.battleship.R
 
 @Composable
 fun PauseDialog(
@@ -14,27 +17,31 @@ fun PauseDialog(
     onCancel: () -> Unit
 ) {
     var confirmRestart by remember { mutableStateOf(false) }
+    BackHandler {
+        if (confirmRestart) confirmRestart = false else onCancel()
+    }
     AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text("Пауза") },
+        onDismissRequest = { if (confirmRestart) confirmRestart = false else onCancel() },
+        title = { Text(stringResource(R.string.pause_title)) },
         text = {
-            if (confirmRestart) Text("Перезапустить партию?")
-            else Text("Игра приостановлена. Активное время не увеличивается.")
+            if (confirmRestart) Text(stringResource(R.string.pause_confirm_restart))
+            else Text(stringResource(R.string.pause_description))
         },
         confirmButton = {
             if (confirmRestart) {
-                TextButton(onClick = onRestart) { Text("Перезапустить") }
+                TextButton(onClick = onRestart) { Text(stringResource(R.string.pause_restart)) }
             } else {
-                TextButton(onClick = onResume) { Text("Продолжить") }
+                TextButton(onClick = onResume) { Text(stringResource(R.string.pause_resume)) }
             }
         },
         dismissButton = {
             Column {
                 if (!confirmRestart) {
-                    TextButton(onClick = { confirmRestart = true }) { Text("Перезапуск") }
-                    TextButton(onClick = onSaveExit) { Text("Сохранить и выйти") }
+                    TextButton(onClick = { confirmRestart = true }) { Text(stringResource(R.string.pause_restart)) }
+                    TextButton(onClick = onSaveExit) { Text(stringResource(R.string.pause_save_exit)) }
+                } else {
+                    TextButton(onClick = { confirmRestart = false }) { Text(stringResource(R.string.settings_cancel)) }
                 }
-                TextButton(onClick = onCancel) { Text("Отмена") }
             }
         }
     )

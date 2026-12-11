@@ -8,7 +8,12 @@ import com.example.battleship.services.game.ShipPlacementService
 
 class AppContainer(context: Context) {
     val database = BattleshipDatabase.get(context)
-    val repository = GameRepository(database.resultDao(), database.savedGameDao(), database)
+    val repository = GameRepository(
+        database.resultDao(),
+        database.savedGameDao(),
+        database.settingsDao(),
+        database
+    )
     val gameEngine = GameEngine()
     val placementService = ShipPlacementService()
 }

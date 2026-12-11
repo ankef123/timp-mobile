@@ -8,13 +8,13 @@ import java.time.LocalTime
 class ThemeServiceTest {
     @Test
     fun scheduledThemeHandlesNormalInterval() {
-        assertEquals(ThemeMode.LIGHT, ThemeService.activeMode(ThemeMode.SCHEDULED, false, 8, 20, LocalTime.of(12, 0)))
-        assertEquals(ThemeMode.DARK, ThemeService.activeMode(ThemeMode.SCHEDULED, false, 8, 20, LocalTime.of(21, 0)))
+        assertEquals(ThemeMode.LIGHT, ThemeService.activeMode(ThemeMode.SCHEDULED, false, 480, 1200, LocalTime.of(12, 0)))
+        assertEquals(ThemeMode.DARK, ThemeService.activeMode(ThemeMode.SCHEDULED, false, 480, 1200, LocalTime.of(21, 0)))
     }
 
     @Test
     fun scheduledThemeHandlesMidnightInterval() {
-        assertEquals(ThemeMode.LIGHT, ThemeService.activeMode(ThemeMode.SCHEDULED, false, 20, 8, LocalTime.of(22, 0)))
-        assertEquals(ThemeMode.LIGHT, ThemeService.activeMode(ThemeMode.SCHEDULED, false, 20, 8, LocalTime.of(5, 0)))
+        assertEquals(ThemeMode.LIGHT, ThemeService.activeMode(ThemeMode.SCHEDULED, false, 1200, 480, LocalTime.of(22, 0)))
+        assertEquals(ThemeMode.LIGHT, ThemeService.activeMode(ThemeMode.SCHEDULED, false, 1200, 480, LocalTime.of(5, 0)))
     }
 }
