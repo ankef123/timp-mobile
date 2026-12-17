@@ -16,6 +16,12 @@ import com.example.battleship.R
 import com.example.battleship.viewmodel.StatisticsViewModel
 import com.example.battleship.ui.components.AppBottomBar
 import com.example.battleship.ui.LocaleFormatting
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import com.example.battleship.ui.components.NavalCard
+import com.example.battleship.ui.components.ScoreHistoryChart
+import com.example.battleship.ui.components.WinRateChart
 
 @Composable
 fun StatisticsScreen(
@@ -58,19 +64,39 @@ fun StatisticsScreen(
                     filterLabel
                 )
             )
-            Text(stringResource(
-                R.string.stats_games,
-                LocaleFormatting.number(summary.games, locale),
-                LocaleFormatting.number(summary.victories, locale),
-                LocaleFormatting.number(summary.losses, locale)
-            ))
-            Text(stringResource(R.string.stats_win_rate, LocaleFormatting.percent(summary.winRate / 100.0, locale)))
-            Text(stringResource(R.string.stats_average_accuracy, LocaleFormatting.percent(summary.averageAccuracy / 100.0, locale)))
-            Text(stringResource(
-                R.string.stats_best_time,
-                LocaleFormatting.number(summary.bestScore, locale),
-                LocaleFormatting.number(summary.totalDurationMillis / 60000, locale)
-            ))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NavalCard(modifier = Modifier.weight(1f)) {
+                    Text(LocaleFormatting.number(summary.games, locale), style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.stats_games_label), style = MaterialTheme.typography.labelMedium)
+                }
+                NavalCard(modifier = Modifier.weight(1f)) {
+                    Text(LocaleFormatting.number(summary.victories, locale), style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.stats_victories_label), style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NavalCard(modifier = Modifier.weight(1f)) {
+                    WinRateChart(
+                        percent = summary.winRate,
+                        centerText = LocaleFormatting.percent(summary.winRate / 100.0, locale)
+                    )
+                    Text(stringResource(R.string.stats_win_rate_label), style = MaterialTheme.typography.labelMedium)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NavalCard(modifier = Modifier.fillMaxWidth()) {
+                        Text(LocaleFormatting.percent(summary.averageAccuracy / 100.0, locale), style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.stats_accuracy_label), style = MaterialTheme.typography.labelMedium)
+                    }
+                    NavalCard(modifier = Modifier.fillMaxWidth()) {
+                        Text(LocaleFormatting.number(summary.bestScore, locale), style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.stats_best_label), style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+            NavalCard(modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.stats_history_label), style = MaterialTheme.typography.titleMedium)
+                ScoreHistoryChart(results.takeLast(10).map { it.score })
+            }
             if (results.isEmpty()) Text(stringResource(R.string.stats_empty))
             LazyColumn(Modifier.weight(1f)) {
                 items(results) { result ->

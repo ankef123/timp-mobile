@@ -10,7 +10,17 @@ data class CellUiState(
     val enabled: Boolean
 )
 
-data class BoardUiState(val cells: List<CellUiState>) {
+data class VisibleShipUiState(
+    val positions: Set<Position>,
+    val damagedPositions: Set<Position>,
+    val isSunk: Boolean,
+    val horizontal: Boolean
+)
+
+data class BoardUiState(
+    val cells: List<CellUiState>,
+    val visibleShips: List<VisibleShipUiState> = emptyList()
+) {
     operator fun get(position: Position): CellUiState =
         cells[position.row * 10 + position.column]
 
@@ -34,7 +44,17 @@ data class BoardUiState(val cells: List<CellUiState>) {
                 }
                 CellUiState(position, state, allowAllCells || allowShots && !isShot)
             } }
-            return BoardUiState(cells)
+            val visibleShips = board.ships.filter { revealShips || it.isSunk }.map { ship ->
+                val sorted = ship.positions.toList().sortedWith(compareBy<Position> { it.row }.thenBy { it.column })
+                val horizontal = sorted.size == 1 || sorted.all { it.row == sorted.first().row }
+                VisibleShipUiState(
+                    positions = ship.positions,
+                    damagedPositions = ship.hits,
+                    isSunk = ship.isSunk,
+                    horizontal = horizontal
+                )
+            }
+            return BoardUiState(cells, visibleShips)
         }
     }
 }

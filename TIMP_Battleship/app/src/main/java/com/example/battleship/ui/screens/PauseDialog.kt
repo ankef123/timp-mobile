@@ -20,14 +20,28 @@ fun PauseDialog(
     var confirmRestart by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     BackHandler {
-        if (confirmRestart) confirmRestart = false else onCancel()
+        if (!saving) {
+            if (confirmRestart) confirmRestart = false else onCancel()
+        }
     }
     AlertDialog(
-        onDismissRequest = { if (confirmRestart) confirmRestart = false else onCancel() },
+        onDismissRequest = {
+            if (!saving) {
+                if (confirmRestart) confirmRestart = false else onCancel()
+            }
+        },
         title = { Text(stringResource(R.string.pause_title)) },
         text = {
             Column {
                 Text(if (confirmRestart) stringResource(R.string.pause_confirm_restart) else stringResource(R.string.pause_description))
+                if (saving) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.pause_saving))
+                    }
+                }
                 if (saveError && !confirmRestart) {
                     Text(stringResource(R.string.game_save_error), color = MaterialTheme.colorScheme.error)
                 }

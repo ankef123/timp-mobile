@@ -19,17 +19,41 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.battleship.R
 import android.graphics.Paint
+import com.example.battleship.ui.components.NavalCard
+import com.example.battleship.ui.components.ShipGraphic
 
 @Composable
 fun RulesScreen(onBack: () -> Unit) {
     Scaffold { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.rules_title), style = MaterialTheme.typography.headlineMedium)
-            Text(stringResource(R.string.rules_fleet))
-            Text(stringResource(R.string.rules_placement))
-            Text(stringResource(R.string.rules_scoring))
-            Text(stringResource(R.string.rules_first_turn))
-            Text(stringResource(R.string.rules_strategies))
+            NavalCard(modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.rules_goal_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.rules_first_turn))
+            }
+            NavalCard(modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.rules_fleet_title), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                listOf(4, 3, 2, 1).forEach { size ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        ShipGraphic(length = size, compactSize = 64.dp)
+                        Text("$size", style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+                Text(stringResource(R.string.rules_fleet))
+            }
+            NavalCard(modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.rules_placement_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.rules_placement))
+            }
+            NavalCard(modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.rules_scoring_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.rules_scoring))
+            }
+            NavalCard(modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.rules_difficulty_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.rules_strategies))
+            }
             val labels = listOf(
                 stringResource(R.string.rules_ship),
                 stringResource(R.string.rules_miss),

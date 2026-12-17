@@ -82,9 +82,9 @@ def ensure_random_placement(serial):
     tree = dump_tree(serial)
     texts = {node.attrib.get("text", "") for node in tree.iter("node")}
     if "Настройки" in texts:
-        click_text(serial, "Настройки", y_max=2150)
+        click_text(serial, "Настройки")
     else:
-        click_text(serial, "Settings", y_max=2150)
+        click_text(serial, "Settings")
 
     for _ in range(4):
         tree = dump_tree(serial)
@@ -167,6 +167,7 @@ def main():
     parser.add_argument("--keep-placement-mode", action="store_true")
     parser.add_argument("--resume-current-game", action="store_true")
     parser.add_argument("--skip-install", action="store_true")
+    parser.add_argument("--stop-after-start", action="store_true")
     args = parser.parse_args()
 
     try:
@@ -181,6 +182,9 @@ def main():
             if not args.keep_placement_mode:
                 ensure_random_placement(serial)
             start_game(serial, args.difficulty)
+        if args.stop_after_start:
+            print(f"Game screen ready on {serial}.")
+            return 0
         shots = play_until_result(serial, args.max_player_shots)
         print(f"Result screen reached after {shots} player shots on {serial}.")
     except (OSError, RuntimeError, subprocess.SubprocessError) as error:

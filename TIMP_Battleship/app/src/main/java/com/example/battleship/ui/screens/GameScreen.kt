@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
@@ -35,6 +36,14 @@ import com.example.battleship.viewmodel.GameMessage
 import com.example.battleship.viewmodel.GameUiError
 import com.example.battleship.viewmodel.GameViewModel
 import com.example.battleship.ui.LocaleFormatting
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.example.battleship.ui.components.FleetIndicator
+import com.example.battleship.ui.components.GameStatusPanel
+import com.example.battleship.ui.components.NavalCard
+import com.example.battleship.ui.theme.LocalBattleColors
 
 @Composable
 fun GameScreen(viewModel: GameViewModel, onPause: () -> Unit, onFinished: (String) -> Unit) {
@@ -50,7 +59,10 @@ fun GameScreen(viewModel: GameViewModel, onPause: () -> Unit, onFinished: (Strin
     val vibrationEnabled by rememberUpdatedState(preferences[booleanPreferencesKey("vibration")] ?: true)
     val animationsEnabled = preferences[booleanPreferencesKey("animations")] ?: true
     var lastHandledShotEvent by rememberSaveable(ui.gameId) { mutableLongStateOf(0L) }
-    val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val configuration = LocalConfiguration.current
+    val landscape = configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val landscapeBoardWidth = minOf((configuration.screenWidthDp - 36).coerceAtLeast(0) / 2, (configuration.screenHeightDp - 180).coerceAtLeast(0))
+    val landscapeHasRoom = landscape && landscapeBoardWidth >= 210
     val haptic = LocalHapticFeedback.current
     LaunchedEffect(ui.gameId, ui.shotEventId) {
         if (ui.shotEventId > lastHandledShotEvent && ui.message != GameMessage.NONE) {
@@ -98,81 +110,107 @@ fun GameScreen(viewModel: GameViewModel, onPause: () -> Unit, onFinished: (Strin
             Text(loadError, Modifier.padding(padding))
             return@Scaffold
         }
+        var showPlayerBoard by rememberSaveable(ui.gameId) { mutableStateOf(false) }
+        val battleColors = LocalBattleColors.current
+        val difficultyLabel = stringResource(when (ui.difficulty) {
+            com.example.battleship.model.Difficulty.EASY -> R.string.settings_easy
+            com.example.battleship.model.Difficulty.HARD -> R.string.settings_hard
+            else -> R.string.settings_normal
+        })
+        val statusTitle = stringResource(when (ui.phase) {
+            PLAYER_TURN -> R.string.game_player_turn
+            BOT_TURN -> R.string.game_bot_turn
+            PAUSED -> R.string.game_paused
+            else -> R.string.game_finished
+        })
+        val statusDetail = stringResource(when (ui.phase) {
+            PLAYER_TURN -> R.string.game_player_turn_detail
+            BOT_TURN -> R.string.game_bot_turn_detail
+            PAUSED -> R.string.game_paused_detail
+            else -> R.string.game_finished_detail
+        })
         Column(
-            Modifier.fillMaxSize().padding(padding).padding(12.dp).verticalScroll(rememberScrollState()),
+            Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Column {
                     Text(stringResource(R.string.game_title), style = MaterialTheme.typography.titleLarge)
-                    val difficultyLabel = stringResource(when (ui.difficulty) {
-                        com.example.battleship.model.Difficulty.EASY -> R.string.settings_easy
-                        com.example.battleship.model.Difficulty.HARD -> R.string.settings_hard
-                        else -> R.string.settings_normal
-                    })
-                    val phaseLabel = stringResource(when (ui.phase) {
-                        PLAYER_TURN -> R.string.game_player_turn
-                        BOT_TURN -> R.string.game_bot_turn
-                        PAUSED -> R.string.game_paused
-                        else -> R.string.game_finished
-                    })
-                    Text("$difficultyLabel • $phaseLabel")
+                    Text(difficultyLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
-                TextButton(
-                    onClick = if (ui.phase == PAUSED) viewModel::resume else onPause
-                ) { Text(stringResource(if (ui.phase == PAUSED) R.string.game_continue else R.string.game_pause)) }
+                TextButton(onClick = if (ui.phase == PAUSED) viewModel::resume else onPause) {
+                    Text(stringResource(if (ui.phase == PAUSED) R.string.game_continue else R.string.game_pause))
+                }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(stringResource(R.string.game_score, LocaleFormatting.number(ui.score, locale)))
-                val seconds = ui.elapsedMillis / 1000
-                Text(stringResource(R.string.game_time, LocaleFormatting.duration(seconds, locale)))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NavalCard(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.game_score_label), style = MaterialTheme.typography.labelMedium)
+                    Text(LocaleFormatting.number(ui.score, locale), style = MaterialTheme.typography.titleLarge)
+                }
+                NavalCard(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.game_time_label), style = MaterialTheme.typography.labelMedium)
+                    Text(LocaleFormatting.duration(ui.elapsedMillis / 1000, locale), style = MaterialTheme.typography.titleLarge)
+                }
             }
-            Text(stringResource(when (ui.phase) {
-                PLAYER_TURN -> R.string.game_player_turn
-                BOT_TURN -> R.string.game_bot_turn
-                PAUSED -> R.string.game_paused
-                else -> R.string.game_finished
-            }))
-            if (landscape) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.game_enemy_board, ui.enemyShipsRemaining))
-                        BattleBoard(
-                            board = ui.enemyBoard,
-                            interactionEnabled = ui.canShoot,
-                            animationsEnabled = animationsEnabled,
-                            onCellClick = viewModel::shoot,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.game_player_board, ui.playerShipsRemaining))
-                        BattleBoard(
-                            board = ui.playerBoard,
-                            interactionEnabled = false,
-                            animationsEnabled = animationsEnabled,
-                            onCellClick = {},
-                            modifier = Modifier.fillMaxWidth()
-                        )
+            GameStatusPanel(
+                title = statusTitle,
+                detail = statusDetail,
+                accent = if (ui.phase == PLAYER_TURN) battleColors.primary else if (ui.phase == BOT_TURN) battleColors.hit else battleColors.grid
+            )
+            if (landscapeHasRoom) {
+                BoxWithConstraints(Modifier.fillMaxWidth().weight(1f, fill = true)) {
+                    val boardWidth = minOf((maxWidth - 12.dp) / 2f, maxHeight - 28.dp).coerceAtLeast(120.dp)
+                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.Top) {
+                        Column(Modifier.weight(1f).fillMaxHeight()) {
+                            Text(stringResource(R.string.game_enemy_board, ui.enemyShipsRemaining), style = MaterialTheme.typography.labelMedium)
+                            BattleBoard(
+                                board = ui.enemyBoard,
+                                interactionEnabled = ui.canShoot,
+                                animationsEnabled = animationsEnabled,
+                                onCellClick = viewModel::shoot,
+                                modifier = Modifier.width(boardWidth)
+                            )
+                        }
+                        Column(Modifier.weight(1f).fillMaxHeight()) {
+                            Text(stringResource(R.string.game_player_board, ui.playerShipsRemaining), style = MaterialTheme.typography.labelMedium)
+                            BattleBoard(
+                                board = ui.playerBoard,
+                                interactionEnabled = false,
+                                animationsEnabled = animationsEnabled,
+                                onCellClick = {},
+                                modifier = Modifier.width(boardWidth)
+                            )
+                        }
                     }
                 }
             } else {
-                Text(stringResource(R.string.game_enemy_board, ui.enemyShipsRemaining))
-                BattleBoard(
-                    board = ui.enemyBoard,
-                    interactionEnabled = ui.canShoot,
-                    animationsEnabled = animationsEnabled,
-                    onCellClick = viewModel::shoot,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text(stringResource(R.string.game_player_board, ui.playerShipsRemaining))
-                BattleBoard(
-                    board = ui.playerBoard,
-                    interactionEnabled = false,
-                    animationsEnabled = animationsEnabled,
-                    onCellClick = {},
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = !showPlayerBoard,
+                        onClick = { showPlayerBoard = false },
+                        modifier = Modifier.weight(1f),
+                        label = { Text(stringResource(R.string.game_enemy_tab, ui.enemyShipsRemaining)) }
+                    )
+                    FilterChip(
+                        selected = showPlayerBoard,
+                        onClick = { showPlayerBoard = true },
+                        modifier = Modifier.weight(1f),
+                        label = { Text(stringResource(R.string.game_player_tab, ui.playerShipsRemaining)) }
+                    )
+                }
+                BoxWithConstraints(
+                    Modifier.fillMaxWidth().weight(1f, fill = true),
+                    contentAlignment = androidx.compose.ui.Alignment.Center
+                ) {
+                    val boardWidth = minOf(maxWidth, maxHeight + 8.dp).coerceAtLeast(160.dp)
+                    BattleBoard(
+                        board = if (showPlayerBoard) ui.playerBoard else ui.enemyBoard,
+                        interactionEnabled = !showPlayerBoard && ui.canShoot,
+                        animationsEnabled = animationsEnabled,
+                        onCellClick = viewModel::shoot,
+                        modifier = Modifier.width(boardWidth)
+                    )
+                }
             }
             val messageId = when (ui.message) {
                 GameMessage.NONE -> null

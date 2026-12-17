@@ -20,6 +20,10 @@ import com.example.battleship.ui.components.BattleBoard
 import com.example.battleship.viewmodel.BoardUiState
 import com.example.battleship.viewmodel.PlacementViewModel
 import com.example.battleship.services.game.PlacementError
+import com.example.battleship.ui.components.NavalCard
+import com.example.battleship.ui.components.PrimaryActionButton
+import com.example.battleship.ui.components.SecondaryActionButton
+import com.example.battleship.ui.components.ShipGraphic
 
 @Composable
 fun PlacementScreen(viewModel: PlacementViewModel, onStart: () -> Unit, onBack: () -> Unit) {
@@ -44,7 +48,10 @@ fun PlacementScreen(viewModel: PlacementViewModel, onStart: () -> Unit, onBack: 
             Modifier.fillMaxSize().padding(padding).padding(12.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(stringResource(R.string.placement_title), style = MaterialTheme.typography.headlineSmall)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(stringResource(R.string.placement_title), style = MaterialTheme.typography.headlineSmall)
+                TextButton(onClick = onBack) { Text(stringResource(R.string.common_back)) }
+            }
             if (ui.isLoading) {
                 CircularProgressIndicator()
                 return@Column
@@ -57,14 +64,16 @@ fun PlacementScreen(viewModel: PlacementViewModel, onStart: () -> Unit, onBack: 
             if (ui.saveError) {
                 Text(stringResource(R.string.placement_save_error), color = MaterialTheme.colorScheme.error)
             }
-            Text(
-                stringResource(
-                    R.string.placement_summary,
-                    ui.ships.size,
-                    ui.selectedSize,
-                    stringResource(if (ui.orientation == ShipOrientation.HORIZONTAL) R.string.placement_horizontal else R.string.placement_vertical)
+            val progress = ui.ships.size / 10f
+            NavalCard(modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.placement_progress, ui.ships.size), style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.primary
                 )
-            )
+            }
             BattleBoard(
                 board = board,
                 interactionEnabled = !ui.isLoading,
@@ -75,27 +84,60 @@ fun PlacementScreen(viewModel: PlacementViewModel, onStart: () -> Unit, onBack: 
                 modifier = Modifier.fillMaxWidth()
             )
             placementError?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(R.string.placement_fleet), style = MaterialTheme.typography.titleMedium)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(4, 3, 2, 1).forEach { size ->
                     val remaining = com.example.battleship.services.game.ShipPlacementService().countForSize(size) -
                         ui.ships.count { it.size == size }
-                    FilterChip(
+                    val name = stringResource(when (size) {
+                        4 -> R.string.ship_battleship
+                        3 -> R.string.ship_cruiser
+                        2 -> R.string.ship_destroyer
+                        else -> R.string.ship_patrol
+                    })
+                    NavalCard(
+                        modifier = Modifier.weight(1f),
                         selected = ui.selectedSize == size,
-                        onClick = { viewModel.selectSize(size) },
-                        label = { Text("$size × $remaining") },
-                        enabled = remaining > 0
-                    )
+                        containerColor = if (remaining > 0) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Text("$remaining", style = MaterialTheme.typography.titleLarge)
+                        ShipGraphic(length = size, compactSize = 40.dp)
+                        Text(name, style = MaterialTheme.typography.labelSmall)
+                        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) {
+                            TextButton(
+                                onClick = { viewModel.selectSize(size) },
+                                enabled = remaining > 0,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("$size") }
+                        }
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = viewModel::toggleOrientation, enabled = !ui.isLoading, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.placement_orientation)) }
-                OutlinedButton(onClick = viewModel::randomize, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.placement_randomize)) }
+                SecondaryActionButton(
+                    text = stringResource(if (ui.orientation == ShipOrientation.HORIZONTAL) R.string.placement_horizontal else R.string.placement_vertical),
+                    onClick = viewModel::toggleOrientation,
+                    modifier = Modifier.weight(1f)
+                )
+                SecondaryActionButton(
+                    text = stringResource(R.string.placement_randomize),
+                    onClick = viewModel::randomize,
+                    modifier = Modifier.weight(1f)
+                )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = viewModel::clear, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.placement_clear)) }
-                Button(onClick = onStart, enabled = ui.isComplete && !ui.isLoading, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.placement_start)) }
+                SecondaryActionButton(
+                    text = stringResource(R.string.placement_clear),
+                    onClick = viewModel::clear,
+                    modifier = Modifier.weight(1f)
+                )
+                PrimaryActionButton(
+                    text = stringResource(R.string.placement_start),
+                    onClick = onStart,
+                    enabled = ui.isComplete && !ui.isLoading,
+                    modifier = Modifier.weight(1f)
+                )
             }
-            TextButton(onClick = onBack) { Text(stringResource(R.string.common_back)) }
         }
     }
 }

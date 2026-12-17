@@ -51,6 +51,7 @@ fun AppNavigation(
             MainScreen(
                 saved = activeDraft,
                 bestScore = bestScore,
+                wins = results.count { it.isVictory },
                 error = draftError,
                 onDismissError = { draftError = null },
                 onNewGame = {

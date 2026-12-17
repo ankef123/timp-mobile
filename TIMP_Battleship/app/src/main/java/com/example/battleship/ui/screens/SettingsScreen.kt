@@ -18,6 +18,7 @@ import com.example.battleship.R
 import com.example.battleship.viewmodel.SettingsViewModel
 import com.example.battleship.ui.components.AppBottomBar
 import com.example.battleship.ui.LocaleFormatting
+import com.example.battleship.ui.components.NavalCard
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -35,24 +36,36 @@ fun SettingsScreen(
     Scaffold(bottomBar = { AppBottomBar("settings", onHome, onStatistics, onSettings = {}) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
-            Text(stringResource(R.string.settings_appearance))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            NavalCard(modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.settings_appearance), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
                 listOf(
-                    "LIGHT" to R.string.settings_light,
-                    "DARK" to R.string.settings_dark,
-                    "SYSTEM" to R.string.settings_system,
-                    "SCHEDULED" to R.string.settings_scheduled
-                ).forEach {
-                    FilterChip(selected = ui.theme == it.first, onClick = { viewModel.setTheme(it.first) }, label = { Text(stringResource(it.second)) })
+                    listOf("LIGHT" to R.string.settings_light, "DARK" to R.string.settings_dark),
+                    listOf("SYSTEM" to R.string.settings_system, "SCHEDULED" to R.string.settings_scheduled)
+                ).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { theme ->
+                            FilterChip(
+                                selected = ui.theme == theme.first,
+                                onClick = { viewModel.setTheme(theme.first) },
+                                modifier = Modifier.weight(1f),
+                                label = { Text(stringResource(theme.second), modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+                            )
+                        }
+                    }
+
                 }
-            }
-            Text(stringResource(R.string.settings_schedule))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { scheduleError = false; editingLightTime = true }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_light_time, "%02d:%02d".format(locale, ui.lightMinutes / 60, ui.lightMinutes % 60)))
-                }
-                OutlinedButton(onClick = { scheduleError = false; editingDarkTime = true }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.settings_dark_time, "%02d:%02d".format(locale, ui.darkMinutes / 60, ui.darkMinutes % 60)))
+                if (ui.theme == "SCHEDULED") {
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.settings_schedule), style = MaterialTheme.typography.labelLarge)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { scheduleError = false; editingLightTime = true }, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.settings_light_time, "%02d:%02d".format(locale, ui.lightMinutes / 60, ui.lightMinutes % 60)))
+                        }
+                        OutlinedButton(onClick = { scheduleError = false; editingDarkTime = true }, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.settings_dark_time, "%02d:%02d".format(locale, ui.darkMinutes / 60, ui.darkMinutes % 60)))
+                        }
+                    }
                 }
             }
             if (editingLightTime || editingDarkTime) {
@@ -97,18 +110,24 @@ fun SettingsScreen(
                     }
                 )
             }
-            Text(stringResource(R.string.settings_language))
-            Row {
-                FilterChip(selected = ui.language == "RU", onClick = { viewModel.setLanguage("RU") }, label = { Text(stringResource(R.string.settings_russian)) })
-                Spacer(Modifier.width(8.dp))
-                FilterChip(selected = ui.language == "EN", onClick = { viewModel.setLanguage("EN") }, label = { Text("English") })
+            NavalCard(modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = ui.language == "RU", onClick = { viewModel.setLanguage("RU") }, modifier = Modifier.weight(1f), label = { Text(stringResource(R.string.settings_russian), modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) })
+                    FilterChip(selected = ui.language == "EN", onClick = { viewModel.setLanguage("EN") }, modifier = Modifier.weight(1f), label = { Text("English", modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center) })
+                }
             }
-            Text(stringResource(R.string.settings_effects))
-            Row { Switch(checked = ui.sound, onCheckedChange = viewModel::setSound); Text(stringResource(R.string.settings_sound)) }
-            Row { Switch(checked = ui.vibration, onCheckedChange = viewModel::setVibration); Text(stringResource(R.string.settings_vibration)) }
-            Row { Switch(checked = ui.animations, onCheckedChange = viewModel::setAnimations); Text(stringResource(R.string.settings_animations)) }
-            Text(stringResource(R.string.settings_gameplay))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            NavalCard(modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.settings_effects), style = MaterialTheme.typography.titleMedium)
+                SettingSwitch(ui.sound, viewModel::setSound, R.string.settings_sound)
+                SettingSwitch(ui.vibration, viewModel::setVibration, R.string.settings_vibration)
+                SettingSwitch(ui.animations, viewModel::setAnimations, R.string.settings_animations)
+            }
+            NavalCard(modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.settings_gameplay), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(
                     "EASY" to R.string.settings_easy,
                     "NORMAL" to R.string.settings_normal,
@@ -116,22 +135,31 @@ fun SettingsScreen(
                 ).forEach {
                     FilterChip(selected = ui.difficulty == it.first, onClick = { viewModel.setDifficulty(it.first) }, label = { Text(stringResource(it.second)) })
                 }
-            }
-            Text(stringResource(R.string.settings_placement))
-            Row {
-                FilterChip(
-                    selected = ui.placementMode == "MANUAL",
-                    onClick = { viewModel.setPlacement("MANUAL") },
-                    label = { Text(stringResource(R.string.settings_manual)) }
-                )
-                Spacer(Modifier.width(8.dp))
-                FilterChip(
-                    selected = ui.placementMode == "RANDOM",
-                    onClick = { viewModel.setPlacement("RANDOM") },
-                    label = { Text(stringResource(R.string.settings_random)) }
-                )
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.settings_placement), style = MaterialTheme.typography.labelLarge)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(modifier = Modifier.weight(1f), selected = ui.placementMode == "MANUAL", onClick = { viewModel.setPlacement("MANUAL") }, label = { Text(stringResource(R.string.settings_manual)) })
+                    FilterChip(modifier = Modifier.weight(1f), selected = ui.placementMode == "RANDOM", onClick = { viewModel.setPlacement("RANDOM") }, label = { Text(stringResource(R.string.settings_random)) })
+                }
             }
             TextButton(onClick = onBack) { Text(stringResource(R.string.common_back)) }
         }
+    }
+}
+
+@Composable
+private fun SettingSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    labelResource: Int
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+    ) {
+        Text(stringResource(labelResource))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

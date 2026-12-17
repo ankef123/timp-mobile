@@ -3,9 +3,11 @@ package com.example.battleship.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +27,12 @@ import com.example.battleship.R
 import com.example.battleship.viewmodel.ResultUiState
 import com.example.battleship.viewmodel.ResultViewModel
 import com.example.battleship.ui.LocaleFormatting
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.example.battleship.ui.components.NavalCard
+import com.example.battleship.ui.components.PrimaryActionButton
+import com.example.battleship.ui.components.SecondaryActionButton
+import com.example.battleship.ui.theme.LocalBattleColors
 
 @Composable
 fun ResultScreen(
@@ -39,7 +47,7 @@ fun ResultScreen(
     val locale = LocaleFormatting.applicationLocale(LocalContext.current)
     Scaffold { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).padding(24.dp),
+            Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             when (val current = state) {
@@ -56,53 +64,83 @@ fun ResultScreen(
                 }
                 is ResultUiState.Success -> {
                     val result = current.result
-                    Text(
-                        stringResource(if (result.isVictory) R.string.result_victory else R.string.result_defeat),
-                        style = MaterialTheme.typography.headlineLarge
-                    )
+                    val battleColors = LocalBattleColors.current
+                    val accent = if (result.isVictory) battleColors.victory else battleColors.sunk
+                    NavalCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        selected = result.isNewRecord
+                    ) {
+                        Text(
+                            if (result.isVictory) "◆" else "—",
+                            style = MaterialTheme.typography.displayMedium,
+                            color = accent
+                        )
+                        Text(
+                            stringResource(if (result.isVictory) R.string.result_victory else R.string.result_defeat),
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = accent
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            LocaleFormatting.number(result.score, locale),
+                            style = MaterialTheme.typography.displaySmall,
+                            color = accent
+                        )
+                        Text(stringResource(R.string.result_score_label), style = MaterialTheme.typography.labelLarge)
+                    }
                     if (result.isNewRecord) {
                         Text(
                             stringResource(R.string.result_record),
-                            color = MaterialTheme.colorScheme.primary,
+                            color = battleColors.record,
                             style = MaterialTheme.typography.titleLarge
                         )
                     }
-                    Text(stringResource(R.string.result_score, LocaleFormatting.number(result.score, locale)))
                     val difficultyLabel = stringResource(when (result.difficulty) {
                         "EASY" -> R.string.settings_easy
                         "HARD" -> R.string.settings_hard
                         else -> R.string.settings_normal
                     })
                     Text(stringResource(R.string.result_difficulty, difficultyLabel))
-                    Text(stringResource(
-                        R.string.result_shots,
-                        LocaleFormatting.number(result.totalShots, locale),
-                        LocaleFormatting.number(result.hits, locale),
-                        LocaleFormatting.number(result.misses, locale)
-                    ))
                     val accuracy = if (result.totalShots == 0) 0.0 else result.hits.toDouble() / result.totalShots
-                    Text(stringResource(
-                        R.string.result_accuracy,
-                        LocaleFormatting.percent(accuracy, locale),
-                        LocaleFormatting.number(result.sunkShips, locale)
-                    ))
                     val seconds = result.durationMillis / 1000
-                    Text(stringResource(R.string.result_time, LocaleFormatting.duration(seconds, locale)))
-                    Text(stringResource(R.string.result_best, LocaleFormatting.number(current.difficultyBestScore, locale)))
-                    Text(stringResource(R.string.result_all_time_best, LocaleFormatting.number(current.allTimeBestScore, locale)))
-                    Text(stringResource(R.string.result_session_best, LocaleFormatting.number(current.sessionBestScore, locale)))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ResultStatCard(Modifier.weight(1f), stringResource(R.string.result_accuracy_label), LocaleFormatting.percent(accuracy, locale))
+                        ResultStatCard(Modifier.weight(1f), stringResource(R.string.result_time_label), LocaleFormatting.duration(seconds, locale))
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ResultStatCard(Modifier.weight(1f), stringResource(R.string.result_shots_label), LocaleFormatting.number(result.totalShots, locale))
+                        ResultStatCard(Modifier.weight(1f), stringResource(R.string.result_sunk_label), "${LocaleFormatting.number(result.sunkShips, locale)}/10")
+                    }
+                    NavalCard(modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.result_records_label), style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(8.dp))
+                        Text(stringResource(R.string.result_session_best, LocaleFormatting.number(current.sessionBestScore, locale)))
+                        Text(stringResource(R.string.result_best, LocaleFormatting.number(current.difficultyBestScore, locale)))
+                        Text(stringResource(R.string.result_all_time_best, LocaleFormatting.number(current.allTimeBestScore, locale)))
+                    }
                 }
             }
-            Spacer(Modifier.weight(1f))
-            Button(onClick = onPlayAgain, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.result_play_again))
-            }
-            OutlinedButton(onClick = onMenu, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.result_menu))
-            }
-            OutlinedButton(onClick = onStatistics, modifier = Modifier.fillMaxWidth()) {
+            PrimaryActionButton(
+                text = stringResource(R.string.result_play_again),
+                onClick = onPlayAgain,
+                modifier = Modifier.fillMaxWidth()
+            )
+            SecondaryActionButton(
+                text = stringResource(R.string.result_menu),
+                onClick = onMenu,
+                modifier = Modifier.fillMaxWidth()
+            )
+            TextButton(onClick = onStatistics, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.nav_statistics))
             }
         }
+    }
+}
+
+@Composable
+private fun ResultStatCard(modifier: Modifier, label: String, value: String) {
+    NavalCard(modifier = modifier) {
+        Text(value, style = MaterialTheme.typography.titleLarge)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
